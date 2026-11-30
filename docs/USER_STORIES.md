@@ -150,17 +150,17 @@ _Nothing recorded yet._
 | UNR-T127 | 2026-11-26 | feature | open | Unreal.Playground: adopt (or confirm) the shared run menu over deploy-lib.ps1 Publish-Unreal, run Redeploy, and confirm the DebugGame (Debug) and Shipping (Release) packages land and start at R:\MindAttic\Apps\Unreal.Playground\Debug and \Release; repoint anything in the repo still naming an old package path. Outcome: both packages exist under R: and launch | — |
 | UNR-T128 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Unreal.Playground, Unreal.Shared | 87b9269 (Unreal.Playground), 2f5b4f1 (Unreal.Shared) |
 | UNR-T129 | 2026-11-27 | feature | open | Title screen, pause menu and an ending, so the slice plays start to finish | — |
-| UNR-T130 | 2026-11-27 | feature | open | Finish the grapple animation and land the Silver Soldier bestiary enemy | — |
-| UNR-T131 | 2026-11-27 | feature | open | No known bugs, and DebugGame/Shipping packages on R: that start and hold frame rate | — |
-| UNR-T132 | 2026-11-27 | feature | open | Retire the pre-pivot KayKit-era code and make docs/DESIGN.md describe the game as it is | — |
+| UNR-T130 | 2026-11-27 | feature | open | Combat is complete: the grapple fully animated and the Silver Soldier in the bestiary | — |
+| UNR-T131 | 2026-11-27 | feature | open | The slice ships: stable DebugGame and Shipping packages on R:, only the shipping game's code in the repo, and docs that describe the game as it plays | — |
+| UNR-T132 | 2026-11-27 | feature | wont-do | Retire the pre-pivot KayKit-era code and make docs/DESIGN.md describe the game as it is | MAT-T462: bucket dissolved; UNR-T140 and UNR-T141 moved to UNR-T131 |
 | UNR-T133 | 2026-11-27 | feature | open | A title screen to start or quit, and a pause menu in play | — |
 | UNR-T134 | 2026-11-27 | feature | open | Felling both bosses ends the slice with a closing screen and credits | — |
 | UNR-T135 | 2026-11-27 | feature | open | A full start-to-ending playthrough of the Release package, with its issues fixed | — |
 | UNR-T136 | 2026-11-27 | feature | open | Throw, reel, haul and land beats on the base grapple | — |
 | UNR-T137 | 2026-11-27 | feature | open | The owner-supplied Silver Soldier as a seventh bestiary type | — |
-| UNR-T138 | 2026-11-27 | feature | open | Every confirmed bug in the repo found and fixed | — |
+| UNR-T138 | 2026-11-27 | feature | wont-do | Every confirmed bug in the repo found and fixed | MAT-T462: bucket dissolved; UNR-T115 moved to UNR-T135 |
 | UNR-T139 | 2026-11-27 | feature | open | DebugGame and Shipping packages on R:\MindAttic\Apps\Unreal.Playground that start and run smoothly | — |
-| UNR-T140 | 2026-11-27 | feature | open | Remove code from the abandoned KayKit skerry design that the shipping game no longer uses | — |
+| UNR-T140 | 2026-11-27 | feature | open | Only the shipping game's code remains: the abandoned KayKit skerry design is gone from the repo | — |
 | UNR-T141 | 2026-11-27 | feature | open | DESIGN.md and README describe the slice as it plays | — |
 | UNR-T142 | 2026-11-27 | feature | open | A title screen at boot (New Game / Quit) over a slow island flyover; New Game drops the player on the beach. Skipped under --headless and every -XxxDemo/-XxxShots flag so automation still boots straight into Lvl_Isle | — |
 | UNR-T143 | 2026-11-27 | feature | open | Start / Esc opens a pause menu: Resume, Rest at last Site of Grace, Quit to title, Quit game; pad and keyboard navigable, game paused while open | — |

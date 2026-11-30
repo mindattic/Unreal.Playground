@@ -10,6 +10,8 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+Place in the ecosystem (`docs/ECOSYSTEM.md`): a product, one of the studio's games.
+
 An Elden Ring-style action vertical slice in Unreal Engine 5.8 (C++, project `UnrealSoulslike`): you wash up on a
 Hebridean island, fight through its bestiary and fell two bosses, the Callanish Warden and Morrigan of the Mire. It is
 for the owner (and friends, in co-op) as a complete, polished slice and as the test bed where gameplay mechanics were
@@ -135,8 +137,12 @@ story is approved and prioritised in build order; the planner splits a story int
 #### F5.3 Playthrough pass — UNR-T135 — MS-12
 - **Full Release playthrough** — UNR-T145 — MS-12. The Shipping package is played with capture from title to ending;
   every crash, soft-lock, broken prompt or visual bug found becomes a fix task here.
+- **Exhaustive bughunt** — UNR-T115 — MS-12. Every confirmed bug in the repo is found and fixed before the
+  playthrough is signed off (moved here from the dissolved "Bug fixing" bucket, MAT-T462).
+- Order: the playthrough requires the menus, the ending, the grapple and the Silver Soldier (UNR-T133, T134, T136,
+  T137).
 
-### E6. Combat and enemy polish — UNR-T130 — MS-12
+### E6. Combat complete — UNR-T130 — MS-12
 #### F6.1 Grapple animation — UNR-T136 — MS-12
 - **Grapple beats** — UNR-T45 — MS-12. As a player the grapple shows throw, reel, haul and land animations with
   their timing.
@@ -146,25 +152,24 @@ story is approved and prioritised in build order; the planner splits a story int
   tuned stats and credit. Tasks: UNR-T99 convert the asset, UNR-T109 retarget and blueprint, UNR-T110
   `ASoulsMonster` subclass and credit.
 
-### E7. Stability and release — UNR-T131 — MS-12
-#### F7.1 Bug fixing — UNR-T138 — MS-12
-- **Exhaustive bughunt** — UNR-T115 — MS-12. Every confirmed bug in the repo is found and fixed.
+### E7. The slice ships — UNR-T131 — MS-12
+Stable DebugGame and Shipping packages on R:, only the shipping game's code in the repo, and docs that describe the
+game as it plays.
 
-#### F7.2 Release packages — UNR-T139 — MS-12
+#### F7.1 Release packages — UNR-T139 — MS-12 (requires the playthrough pass, UNR-T135)
 - **Packages on R:** — UNR-T127 — MS-12. DebugGame and Shipping land and start at
   `R:\MindAttic\Apps\Unreal.Playground\Debug` and `\Release`.
 - **Shipping performance baseline** — UNR-T146 — MS-12. Frame time and memory along the route are written to
   `docs/PERFORMANCE.md`; any hitch over 50 ms becomes a fix task.
 
-### E8. Code and docs cleanup — UNR-T132 — MS-12
-#### F8.1 Retire pre-pivot code — UNR-T140 — MS-12
+#### F7.2 Only the shipping game's code — UNR-T140 — MS-12
 - **Remove unused pre-pivot classes** — UNR-T147 — MS-12. The KayKit-era classes and unused template variants are
   gone; the build is clean.
 
-#### F8.2 Docs match the game — UNR-T141 — MS-12
+#### F7.3 Docs match the game — UNR-T141 — MS-12
 - **Rewrite DESIGN.md** — UNR-T148 — MS-12. `docs/DESIGN.md` describes the slice as it plays.
 
-### E9. Co-op slice — UNR-T171 — MS-116
+### E8. Co-op slice — UNR-T171 (requires E7, the 1.0 release) — MS-116
 #### F9.1 Host and join — UNR-T172 — MS-116
 - **Host from title** — UNR-T173 — MS-116. As a player I choose Host on the title screen to open my island to up to
   three friends on a listen server.
@@ -202,6 +207,7 @@ story is approved and prioritised in build order; the planner splits a story int
 - **Networking:** listen server, server-authoritative damage and AI; no PvP.
 
 ## 6. Interfaces and dependencies
+- **Platform, by concern (ECOSYSTEM.md 2.1):** engine kit Unreal.Shared; shipping MindAttic.Deploy + the shared run menu; capture MindAttic.Media.Capture.
 - **Unreal.Shared** (`../Unreal.Shared/Plugins`): the `MindAtticShared` plugin's `--headless` mode and
   `tools/Start-Headless.ps1`.
 - **MindAttic.Media.Capture** (`../MindAttic.Media.Capture/unreal`): in-game recording, shots and markers; output in
@@ -220,3 +226,4 @@ story is approved and prioritised in build order; the planner splits a story int
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from README, BIBLE, DESIGN, docs, code and the ticket history; built epics E1-E4 recorded; co-op (deferred by the 2026-11-27 charter, documented in AGENTS.md and DESIGN.md) becomes the final milestone MS-116 | MAT-T373 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: buckets dissolved: UNR-T132 Code and docs cleanup (its features moved under UNR-T131) and UNR-T138 Bug fixing (bughunt UNR-T115 moved to the playthrough pass UNR-T135); UNR-T130, UNR-T131, UNR-T140 renamed; requires added: playthrough after menus, ending, grapple and Silver Soldier; packages after playthrough; co-op after the release; co-op polish after its features | MAT-T472 |

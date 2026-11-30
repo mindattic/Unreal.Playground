@@ -29,10 +29,9 @@ through its bestiary and fell two bosses. It is also the owner's test bed for ga
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | UNR-T129 Complete game loop | Title, pause and ending, so it plays start to finish | UNR-T133 Title and pause menus (990), UNR-T134 Ending (980), UNR-T135 Playthrough pass (970) |
-| 800 | UNR-T130 Combat and enemy polish | Grapple animation beats; the Silver Soldier enemy | UNR-T136 Grapple animation (890), UNR-T137 Silver Soldier enemy (880) |
-| 700 | UNR-T131 Stability and release | No known bugs; packages on R: that start and hold frame rate | UNR-T138 Bug fixing (790), UNR-T139 Release packages (780) |
-| 600 | UNR-T132 Code and docs cleanup | Pre-pivot code retired; DESIGN.md matches the game | UNR-T140 Retire pre-pivot code (690), UNR-T141 Docs match the game (680) |
+| 900 | UNR-T129 Complete game loop | Title, pause and ending, so it plays start to finish | UNR-T133 Title and pause menus (990), UNR-T134 Ending (980), UNR-T135 Playthrough pass (970, incl. the bughunt UNR-T115) |
+| 800 | UNR-T130 Combat complete | Grapple animation beats; the Silver Soldier enemy | UNR-T136 Grapple animation (890), UNR-T137 Silver Soldier enemy (880) |
+| 700 | UNR-T131 The slice ships | Packages on R: that start and hold frame rate; only the shipping game's code; docs match the game | UNR-T139 Release packages (780), UNR-T140 Only the shipping game's code (770), UNR-T141 Docs match the game (760) |
 
 Tasks: UNR-T142 title screen, UNR-T143 pause menu, UNR-T144 ending after both bosses, UNR-T145 full Release
 playthrough; UNR-T45 grapple beats; UNR-T84 Silver Soldier (UNR-T99 convert, UNR-T109 retarget and BP, UNR-T110
@@ -64,3 +63,4 @@ product, built and unbuilt, is `docs/SPEC.md`.
 - Triage: 35 open → done 21, duplicate 0, wont-do 7, kept 7; new: 4 epics, 9 features, 7 tasks (UNR-T128).
 - 2026-11-30 — MAT-T373 consolidation: 27 open → done 0, superseded 0, wont-do 0, kept 27; spec: built 35, active 11,
   next milestones 9 stories (MS-116 co-op slice). Built epics UNR-T152, T156, T162, T166 recorded closed.
+- 2026-11-30 — MAT-T462 source-to-sea pass: names made outcome/capability-level, buckets dissolved where present, release-sequence `requires` links added (see SPEC §8).
