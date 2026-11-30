@@ -4,6 +4,13 @@ A vertical slice of an Elden-Ring-style action game in Unreal Engine 5.8. You wa
 isolated Hebridean island, fight through Hollow knights and take on two bosses: the Callanish
 Warden in the stone circle and Morrigan of the Mire, a shade who melts into shadow.
 
+## Scope
+
+The complete product, every epic, feature and story whether built or not, is [SPEC.md](SPEC.md); what is never part
+of it is listed there too. The current finish line is [RELEASE.md](RELEASE.md): MS-12, the polished single-player
+slice (title screen, pause menu, ending, the Silver Soldier, a clean Release playthrough). After it comes MS-116, the
+co-op slice for two to four players, which finishes the product.
+
 ## What's in it
 
 - **The island.** A real Landscape about 400 m across in an open ocean, with five biomes along

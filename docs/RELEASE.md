@@ -40,15 +40,13 @@ subclass and credit); UNR-T115 exhaustive bughunt; UNR-T127 packages on R:, UNR-
 UNR-T147 remove unused pre-pivot classes; UNR-T148 rewrite DESIGN.md.
 
 ## 5. Out of scope (not before this milestone)
-A new request that lands here is filed `proposed`, never approved automatically.
-- The C# (UnrealSharp) twin and the C++ vs C# benchmark comparison (`CSharp/`, `tools/compare.ps1`) — frozen as is;
-  the slice is the C++ build.
-- New playable characters (the bunny mascot and its Mario-style moveset) — a different genre from a souls slice.
-- New traversal or vehicle systems beyond what already ships (mech, grapple, wall run, shadow melt, swimming).
-- New biomes, bosses or enemy types beyond the Silver Soldier.
-- Co-op and dedicated-server work; the slice is judged single-player.
-- Live Niagara Fluids fire (`souls.Fire.Fluid 1`) — corrupts memory on UE 5.8; the baked flipbook fire is the fire.
-- Soaks, nightly runs and ever-growing demo flags.
+- **Co-op** for two to four players on a listen server — the next and last milestone, MS-116 (epic UNR-T171); this
+  slice is judged single-player.
+
+Everything permanently outside the product (the C# twin and benchmark, the bunny mascot, more biomes, bosses or
+enemy types, new traversal or vehicles, PvP and dedicated servers, live Niagara Fluids fire, soaks and nightlies) is
+on the **Never in the product** list in `docs/SPEC.md` §2.2; a request that lands there is closed wont-do. The whole
+product, built and unbuilt, is `docs/SPEC.md`.
 
 ## 6. Current verified state
 - Lvl_Isle island with five biomes, sea, islet and broch (7e9d719, eeb1f38, 31eca47).
@@ -64,3 +62,5 @@ A new request that lands here is filed `proposed`, never approved automatically.
 - 2026-11-27 — charter drafted from README, DESIGN.md, the git log and the open tickets; Legion vote: Approve,
   9 of 9 voters (plurality quorum reached, consensus 1.0); no dissent.
 - Triage: 35 open → done 21, duplicate 0, wont-do 7, kept 7; new: 4 epics, 9 features, 7 tasks (UNR-T128).
+- 2026-11-30 — MAT-T373 consolidation: 27 open → done 0, superseded 0, wont-do 0, kept 27; spec: built 35, active 11,
+  next milestones 9 stories (MS-116 co-op slice). Built epics UNR-T152, T156, T162, T166 recorded closed.

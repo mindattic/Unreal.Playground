@@ -148,7 +148,7 @@ _Nothing recorded yet._
 | UNR-T125 | 2026-11-24 | fix | closed | tools/run.ps1 -Players >1: $map?listen expands as the variable $map? (empty), so player 1 launches with no map; use ${map}?listen | 952514b |
 | UNR-T126 | 2026-11-24 | docs | closed | tools/run.ps1, run.bat and README name R:\MindAttic\Media\Capture\Unreal.Playground | 6e59f37ba0c7e6961c8815818e7a372cdfdadff9 |
 | UNR-T127 | 2026-11-26 | feature | open | Unreal.Playground: adopt (or confirm) the shared run menu over deploy-lib.ps1 Publish-Unreal, run Redeploy, and confirm the DebugGame (Debug) and Shipping (Release) packages land and start at R:\MindAttic\Apps\Unreal.Playground\Debug and \Release; repoint anything in the repo still naming an old package path. Outcome: both packages exist under R: and launch | — |
-| UNR-T128 | 2026-11-27 | chore | open | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Unreal.Playground, Unreal.Shared | — |
+| UNR-T128 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Unreal.Playground, Unreal.Shared | 87b9269 (Unreal.Playground), 2f5b4f1 (Unreal.Shared) |
 | UNR-T129 | 2026-11-27 | feature | open | Title screen, pause menu and an ending, so the slice plays start to finish | — |
 | UNR-T130 | 2026-11-27 | feature | open | Finish the grapple animation and land the Silver Soldier bestiary enemy | — |
 | UNR-T131 | 2026-11-27 | feature | open | No known bugs, and DebugGame/Shipping packages on R: that start and hold frame rate | — |
@@ -169,3 +169,39 @@ _Nothing recorded yet._
 | UNR-T146 | 2026-11-27 | chore | open | Run the Shipping package with -Benchmark along the route, write the frame-time and memory numbers to docs/PERFORMANCE.md, and file a fix task under this feature for any hitch over 50 ms | — |
 | UNR-T147 | 2026-11-27 | chore | open | Remove the KayKit-era Soulslike*/HebridesIsland/SkeletonEnemy classes, their components and the unused Platforming/SideScrolling template variants where nothing in Lvl_Isle, Souls* or the tools references them (SoulsKnight still uses some: keep those or move them); check Config GlobalDefaultGameMode; build clean | — |
 | UNR-T148 | 2026-11-27 | docs | open | Rewrite docs/DESIGN.md for the current slice: Lvl_Isle biomes, the Manny knight kit, bestiary, both bosses, Sites of Grace and runes, controls as bound; drop the KayKit skerry, co-op and C# twin sections | — |
+| UNR-T149 | 2026-11-27 | feature | wont-do | MS-12 check #2 (exists) fails: Shipping package at R:\MindAttic\Apps\Unreal.Playground\Release starts | portfolio reset: covered by the milestone's own tasks; the check passes when they are done (steward does not re-propose a declined check ticket) |
+| UNR-T150 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | c7bea9f |
+| UNR-T151 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |
+| UNR-T152 | 2026-11-30 | feature | closed | The Lvl_Isle island: five biomes, sea, shore dressing, wildlife, sky, weather and fire | built: 7e9d719, eeb1f38, 31eca47, a1980d2, 2ff3a41 |
+| UNR-T153 | 2026-11-30 | feature | closed | Island terrain, biomes and shore dressing | built: 7e9d719, eeb1f38 |
+| UNR-T154 | 2026-11-30 | feature | closed | Lvl_Isle: beach, machair dunes, woodland, ruined keep, peat marsh and heather highland to a clifftop stone circle, with sea, islet and broch | built: 7e9d719, eeb1f38, 31eca47 |
+| UNR-T155 | 2026-11-30 | feature | closed | Day/night, weather fronts, torches and spreading field fire | built: a1980d2, 2ff3a41 |
+| UNR-T156 | 2026-11-30 | feature | closed | Elden Ring combat kit, bestiary, two bosses and Elden Ring trappings | built: 91f38f1, d996e96, b7ba134, 091f47d |
+| UNR-T157 | 2026-11-30 | feature | closed | Combo, heavy, roll, parry, backstab, poise, lock-on, flasks, no stamina, blade-true hits, gore, controls, roster | built: 91f38f1, d996e96 |
+| UNR-T158 | 2026-11-30 | feature | closed | Six-type bestiary, patrols, ambush fear, brace and impale, two bosses | built: 091f47d, 91f38f1, 111de3b |
+| UNR-T159 | 2026-11-30 | feature | closed | The Callanish Warden in the stone circle: boss bar, ember phase two, GREAT ENEMY FELLED | built: 91f38f1, 6d949ae, 111de3b |
+| UNR-T160 | 2026-11-30 | feature | closed | Sites of Grace, runes lost on death, YOU DIED, exploration rewards | built: Source/UnrealSoulslike/Souls/SiteOfGrace.cpp, SoulsPickup.cpp |
+| UNR-T161 | 2026-11-30 | feature | closed | Sites of Grace refill flasks and respawn enemies; runes are lost on death; YOU DIED screen | built: Source/UnrealSoulslike/Souls/SiteOfGrace.cpp, SoulsHUD.cpp |
+| UNR-T162 | 2026-11-30 | feature | closed | Stealth stances, grapple, wall run, shadow melt, swimming, mech and star fighter | built: f3cd2d1, efb7298, 5cb0068, 0b7fad6, 41bd8b9 |
+| UNR-T163 | 2026-11-30 | feature | closed | Crouch and crawl, tall grass, whistle lure | built: f3cd2d1, d01a822 |
+| UNR-T164 | 2026-11-30 | feature | closed | Grapple gun, wall running, shadow melt, swimming | built: efb7298, 5cb0068, 0b7fad6 |
+| UNR-T165 | 2026-11-30 | feature | closed | Pilotable mech and star fighter | built: 41bd8b9, fa9ff09 |
+| UNR-T166 | 2026-11-30 | chore | closed | Build, run, package, headless mode and in-game capture | built: 13e3fa8, ba175ef, fb10105 |
+| UNR-T167 | 2026-11-30 | chore | closed | tools/build.ps1, run.ps1 on the shared run menu, package script, headless mode | built: 13e3fa8, ba175ef |
+| UNR-T168 | 2026-11-30 | chore | closed | run.ps1 on the shared run menu; tools/package.ps1 packages DebugGame and Shipping | built: 13e3fa8 (MAT-T314) |
+| UNR-T169 | 2026-11-30 | chore | closed | Runs record in-game through MindAttic.Media.Capture; shots, markers and preview sets | built: fb10105, 1b9cc27, 266da3f |
+| UNR-T170 | 2026-11-30 | feature | closed | Every run records in-game (-capture video hq), demo shots go through capture, -Preview opens a preview set | built: UNR-T118..T124; fb10105, 1b9cc27, 266da3f |
+| UNR-T171 | 2026-11-30 | feature | open | Two to four players play the finished slice together over a listen server | — |
+| UNR-T172 | 2026-11-30 | feature | open | Host or join a co-op game from the title screen | — |
+| UNR-T173 | 2026-11-30 | feature | open | As a player I can choose Host on the title screen to open the island to up to three friends on a listen server, so we can play together | — |
+| UNR-T174 | 2026-11-30 | feature | open | As a player I can choose Join on the title screen and enter the host address, so I land on the host's beach | — |
+| UNR-T175 | 2026-11-30 | feature | open | Every system plays the same for every connected player, decided by the server | — |
+| UNR-T176 | 2026-11-30 | feature | open | As a remote player my combos, heavies, rolls, parries, poise breaks and flasks resolve exactly as for the host | — |
+| UNR-T177 | 2026-11-30 | feature | open | As any player the bestiary, Silver Soldier and both bosses perceive, target and fight me by the same server rules | — |
+| UNR-T178 | 2026-11-30 | feature | open | As a remote player grapple, wall run, shadow melt, swimming, crouch and crawl look and behave the same on every screen | — |
+| UNR-T179 | 2026-11-30 | feature | open | As any player I can climb into and pilot the mech or the star fighter, and everyone sees it | — |
+| UNR-T180 | 2026-11-30 | feature | open | Dying, resting and the ending in a shared game | — |
+| UNR-T181 | 2026-11-30 | feature | open | As a player who dies I respawn at the last Site of Grace while the others play on, and resting at grace refills every player | — |
+| UNR-T182 | 2026-11-30 | feature | open | As a party, felling both bosses plays the ending for every player and returns everyone to the title screen | — |
+| UNR-T183 | 2026-11-30 | chore | open | Fit and finish, docs current, owner sign-off on a two-player Shipping playthrough | — |
+| UNR-T184 | 2026-11-30 | chore | open | Two players play the Shipping package from title to ending; every crash, desync or broken prompt is fixed; README and DESIGN.md describe co-op as it plays; the owner signs off | — |
