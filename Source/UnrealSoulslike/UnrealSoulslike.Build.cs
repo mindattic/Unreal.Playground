@@ -30,6 +30,7 @@ public class UnrealSoulslike : ModuleRules
 			"MeshDescription",       // blood FX quad, built at runtime (UNR-T56)
 			"StaticMeshDescription",
 			"MindAtticMediaCapture", // capture events (UNR-T121)
+			"MindAtticHeadless", // skip the title screen in a --headless run (UNR-T186)
 		});
 		if (Target.bBuildEditor)
 		{

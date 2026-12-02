@@ -9,6 +9,8 @@ class ASoulsEnemy;
 class ASiteOfGrace;
 class USoundBase;
 class UAudioComponent;
+class UTitleScreenWidget;
+class ATitleScreenCamera;
 
 USTRUCT()
 struct FSoulsSpawn
@@ -98,6 +100,20 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Souls|Sound")
 	TObjectPtr<USoundBase> PickupSound;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|TitleScreen")
+	TSubclassOf<UTitleScreenWidget> TitleScreenWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|TitleScreen")
+	TSubclassOf<ATitleScreenCamera> TitleScreenCameraClass;
+
+	// True in a --headless run, or when the command line has any switch ending in "Demo"/"Shots" (case-insensitive):
+	// every automated/scripted run skips the title screen and boots straight into the island, unchanged.
+	static bool ShouldSkipTitleScreen();
+
+	// Clicked New Game on the title screen (or called directly when the title screen is skipped): hides the
+	// title screen and camera, possesses the player on the beach, then starts the island.
+	void StartNewGame();
+
 	FText ToastText;
 	float ToastTime = -100.f;
 	void ShowToast(const FText& Text);
@@ -125,6 +141,8 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
 
 private:
 	void GatherSpawns();
@@ -134,6 +152,8 @@ private:
 	void StartBossFight(int32 SpawnIndex);
 	void EndBossFight(bool bWon);
 	void RunVerificationTour();
+	void ShowTitleScreen();
+	void StartIsland();
 
 	UPROPERTY()
 	TArray<FSoulsSpawn> Spawns;
@@ -143,6 +163,14 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbientComponent;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTitleScreenWidget> TitleScreenWidgetInstance;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ATitleScreenCamera> TitleScreenCameraInstance;
+
+	bool bTitleScreenActive = false;
 
 	bool bBossFightActive = false;
 	int32 ActiveBossSpawn = INDEX_NONE;

@@ -123,10 +123,13 @@ story is approved and prioritised in build order; the planner splits a story int
 
 ### E5. Complete game loop — UNR-T129 — MS-12
 #### F5.1 Title and pause menus — UNR-T133 — MS-12
-- **Title screen** — UNR-T142 — MS-12. As a player I start at a title screen (New Game / Quit) over an island
-  flyover.
+- **Title screen** — UNR-T142 — built (UNR-T186). As a player I start at a title screen (New Game / Quit) over an
+  island flyover.
   - Given a normal launch, when the game boots, then the title screen shows; given `--headless` or any demo flag,
     the game boots straight into `Lvl_Isle`.
+  - New Game is wired in C++ (`ASoulsGameMode::ShowTitleScreen`/`StartNewGame`, `UTitleScreenWidget`,
+    `ATitleScreenCamera`); the WBP_TitleScreen Blueprint that draws the buttons is still editor/content work, out
+    of scope for this repo's text-only agents.
 - **Pause menu** — UNR-T143 — MS-12. As a player Start/Esc pauses the game with Resume, Rest at last Site of Grace,
   Quit to title and Quit game, navigable by pad and keyboard.
 

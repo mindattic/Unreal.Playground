@@ -14,12 +14,17 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "MindAtticCapture.h"
+#include "MindAtticHeadless.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "SoulslikeData.h"
 #include "TimerManager.h"
+#include "TitleScreenCamera.h"
+#include "TitleScreenWidget.h"
 #include "UnrealClient.h"
 #include "PlaygroundShots.h"
 #include "UnrealSoulslike.h"
@@ -32,12 +37,116 @@ ASoulsGameMode::ASoulsGameMode()
 	BossClass = ASoulsBoss::StaticClass();
 	ShadowBossClass = ASoulsShadowBoss::StaticClass();
 	GraceClass = ASiteOfGrace::StaticClass();
+	TitleScreenWidgetClass = UTitleScreenWidget::StaticClass();
+	TitleScreenCameraClass = ATitleScreenCamera::StaticClass();
 }
 
 void ASoulsGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (!ShouldSkipTitleScreen())
+	{
+		ShowTitleScreen();
+		return;
+	}
+
+	StartIsland();
+}
+
+// True in a --headless run, or when the command line has a switch ending in "Demo"/"Shots": every
+// automated/scripted run boots straight into the island, unchanged (UNR-T142/T186).
+bool ASoulsGameMode::ShouldSkipTitleScreen()
+{
+	if (FMindAtticHeadless::IsActive())
+	{
+		return true;
+	}
+	TArray<FString> Tokens;
+	FString(FCommandLine::Get()).ParseIntoArrayWS(Tokens);
+	for (FString Token : Tokens)
+	{
+		if (!Token.StartsWith(TEXT("-")))
+		{
+			continue;
+		}
+		while (Token.StartsWith(TEXT("-")))
+		{
+			Token.RightChopInline(1);
+		}
+		int32 EqualsIndex;
+		if (Token.FindChar('=', EqualsIndex))
+		{
+			Token.LeftInline(EqualsIndex);
+		}
+		if (Token.EndsWith(TEXT("Demo"), ESearchCase::IgnoreCase) || Token.EndsWith(TEXT("Shots"), ESearchCase::IgnoreCase))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ASoulsGameMode::ShowTitleScreen()
+{
+	bTitleScreenActive = true;
+	if (TitleScreenCameraClass)
+	{
+		TitleScreenCameraInstance = GetWorld()->SpawnActor<ATitleScreenCamera>(TitleScreenCameraClass);
+	}
+	if (TitleScreenWidgetClass)
+	{
+		TitleScreenWidgetInstance = CreateWidget<UTitleScreenWidget>(GetWorld(), TitleScreenWidgetClass);
+		if (TitleScreenWidgetInstance)
+		{
+			TitleScreenWidgetInstance->AddToViewport();
+		}
+	}
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (TitleScreenCameraInstance)
+		{
+			PC->SetViewTarget(TitleScreenCameraInstance);
+		}
+		FInputModeUIOnly InputMode;
+		if (TitleScreenWidgetInstance)
+		{
+			InputMode.SetWidgetToFocus(TitleScreenWidgetInstance->TakeWidget());
+		}
+		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+	}
+}
+
+void ASoulsGameMode::StartNewGame()
+{
+	if (TitleScreenWidgetInstance)
+	{
+		TitleScreenWidgetInstance->RemoveFromParent();
+		TitleScreenWidgetInstance = nullptr;
+	}
+	if (TitleScreenCameraInstance)
+	{
+		TitleScreenCameraInstance->Destroy();
+		TitleScreenCameraInstance = nullptr;
+	}
+	bTitleScreenActive = false;
+
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+		if (!PC->GetPawn())
+		{
+			RestartPlayer(PC);
+		}
+	}
+
+	StartIsland();
+}
+
+void ASoulsGameMode::StartIsland()
+{
 	// Epic's arena ships its own brawlers; the island's knights replace them.
 	for (TActorIterator<ACombatEnemySpawner> It(GetWorld()); It; ++It)
 	{
@@ -59,6 +168,34 @@ void ASoulsGameMode::BeginPlay()
 	{
 		RunVerificationTour();
 	}
+}
+
+AActor* ASoulsGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+	const FVector BeachWorld = FHebridesTerrain::Get().ToWorld(FHebridesTerrain::Get().LandingBeach);
+	APlayerStart* Nearest = nullptr;
+	float NearestDistSq = TNumericLimits<float>::Max();
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		const float DistSq = FVector::DistSquared(It->GetActorLocation(), BeachWorld);
+		if (DistSq < NearestDistSq)
+		{
+			NearestDistSq = DistSq;
+			Nearest = *It;
+		}
+	}
+	return Nearest ? static_cast<AActor*>(Nearest) : Super::ChoosePlayerStart_Implementation(Player);
+}
+
+bool ASoulsGameMode::PlayerCanRestart_Implementation(APlayerController* Player)
+{
+	// The title screen gates the player's first possession until "New Game" is clicked
+	// (StartNewGame calls RestartPlayer directly once it's dismissed).
+	if (bTitleScreenActive)
+	{
+		return false;
+	}
+	return Super::PlayerCanRestart_Implementation(Player);
 }
 
 void ASoulsGameMode::GatherSpawns()
