@@ -14,8 +14,8 @@ through its bestiary and fell two bosses. It is also the owner's test bed for ga
 
 ## 2. The milestone: Unreal.Playground playable polished vertical slice {#milestone}
 - **Milestone:** MS-12, "Unreal.Playground playable polished vertical slice"
-- **Published means:** an internal build on `R:\MindAttic\Apps\Unreal.Playground\Release` (Shipping) and `\Debug`
-  (DebugGame), deployed by `run.ps1`. Not shipped to a store.
+- **Published means:** an internal Shipping build in `<Release folder>\Unreal.Playground` (one flat Release copy),
+  deployed by `run.ps1` (`/release`). Not shipped to a store.
 - **The natural stopping point:** the systems are already built (combat, grapple, stealth, bestiary, two bosses,
   Sites of Grace, weather, fire, mech). What is missing is the frame around them: a title screen, a pause menu, an
   ending once both bosses fall, a clean playthrough of the Release package, and code and docs that match the game.
@@ -23,7 +23,7 @@ through its bestiary and fell two bosses. It is also the owner's test bed for ga
 
 ## 3. Done when (acceptance checks)
 1. build — the UnrealSoulslike C++ editor and game targets build clean on main (`tools/build.ps1`).
-2. exists — the Shipping package at `R:\MindAttic\Apps\Unreal.Playground\Release` starts.
+2. exists — the Shipping package in `<Release folder>\Unreal.Playground` starts.
 3. signoff — the owner plays the Release package from the title screen through both bosses to the ending.
 
 ## 4. Epics, in priority order

@@ -16,8 +16,8 @@ An Elden Ring-style action vertical slice in Unreal Engine 5.8 (C++, project `Un
 Hebridean island, fight through its bestiary and fell two bosses, the Callanish Warden and Morrigan of the Mire. It is
 for the owner (and friends, in co-op) as a complete, polished slice and as the test bed where gameplay mechanics were
 proven. The finished product is that one island, framed by a title screen, pause menu and ending, playable alone or by
-two to four players over a listen server, shipped as an internal DebugGame and Shipping package on
-`R:\MindAttic\Apps\Unreal.Playground`.
+two to four players over a listen server, shipped as an internal Shipping package in
+`<Release folder>\Unreal.Playground`.
 
 ## 2. Scope boundary
 ### 2.1 In the product
@@ -160,8 +160,8 @@ Stable DebugGame and Shipping packages on R:, only the shipping game's code in t
 game as it plays.
 
 #### F7.1 Release packages — UNR-T139 — MS-12 (requires the playthrough pass, UNR-T135)
-- **Packages on R:** — UNR-T127 — MS-12. DebugGame and Shipping land and start at
-  `R:\MindAttic\Apps\Unreal.Playground\Debug` and `\Release`.
+- **Package in the Release folder** — UNR-T127 — MS-12. Shipping lands and starts at
+  `<Release folder>\Unreal.Playground`.
 - **Shipping performance baseline** — UNR-T146 — MS-12. Frame time and memory along the route are written to
   `docs/PERFORMANCE.md`; any hitch over 50 ms becomes a fix task.
 
@@ -215,7 +215,7 @@ game as it plays.
   `tools/Start-Headless.ps1`.
 - **MindAttic.Media.Capture** (`../MindAttic.Media.Capture/unreal`): in-game recording, shots and markers; output in
   `R:\MindAttic\Media\Capture\Unreal.Playground`.
-- **MindAttic.Agency** shared run menu (`Invoke-AppRun`, `Write-RunBat`) and deploy to `R:\MindAttic\Apps`.
+- **MindAttic.Agency** shared run menu (`Invoke-AppRun`, `Write-RunBat`) and deploy to `<Release folder>\<repo>`.
 - **Unreal Engine 5.8** at `D:\Games\UE_5.8`.
 
 ## 7. Release sequence

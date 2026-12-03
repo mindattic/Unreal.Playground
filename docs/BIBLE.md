@@ -51,7 +51,7 @@ Golden Seed, Crimson Tear, grapple point, torch, mech.
 - `tools/build.ps1`: compile the editor target, then run the editor-Python builders that make the knight, the
   bestiary, the shadow boss and the island.
 - `tools/run.ps1`: play Lvl_Isle (with capture, `-Headless`, `-Preview`, demo flags through `-Extra`).
-- `tools/package.ps1` / `run.ps1`: package DebugGame and Shipping and deploy them to `R:\MindAttic\Apps`.
+- `tools/package.ps1` / `run.ps1`: package Shipping and deploy it flat to `<Release folder>\Unreal.Playground` (`/release`).
 
 ## 5. The Laws {#UNR-§5}
 Inherits `MindAttic.HouseRules.md` by reference.

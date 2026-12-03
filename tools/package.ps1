@@ -6,7 +6,7 @@ param(
   [Alias('Config')]
   [string]$Configuration = 'Shipping',
   # Also copy the C++ build (the one tools\run.ps1 -Packaged plays) into this folder; run.ps1's Redeploy passes
-  # R:\MindAttic\Apps\Unreal.Playground's staging folder. With -Out, -Only defaults to Cpp.
+  # <Release folder>\Unreal.Playground's staging folder. With -Out, -Only defaults to Cpp.
   [string]$Out
 )
 

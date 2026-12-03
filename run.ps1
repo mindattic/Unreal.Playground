@@ -6,9 +6,10 @@
 .DESCRIPTION
     Copied from MindAttic.Agency\shared\templates\run.ps1 (Write-RunPs1 in deploy-lib.ps1). run.bat beside it
     (Write-RunBat) opens the same menu on a double-click. Everything else lives in deploy-lib.ps1's Invoke-AppRun:
-      1) Redeploy     build and deploy Debug and Release to R:\MindAttic\Apps\<repo>\{Debug,Release}
-      2) Run Debug    the dev/test copy, in this console; extra arguments pass through to the app
-      3) Run Release  the standalone copy, started the way a double-click would start it
+      1) Redeploy     build Release and deploy it to <Release folder>\<repo> (what /release does)
+      2) Run Debug    from the repo: .NET builds Debug and runs it from bin in this console (extra arguments pass
+                      through); Unity/Unreal open the project in the editor. Debug is never deployed.
+      3) Run Release  the deployed copy, started the way a double-click would start it
     Picks combine: 13 is Deploy & Run (redeploy, then run the installed Release copy).
 
     Finding deploy-lib.ps1, first match wins:
@@ -40,8 +41,9 @@ $ErrorActionPreference = 'Stop'
 
 # The override block: every key is optional; delete what you don't need. See deploy-lib.ps1's header for each key.
 $Override = @{
-    # Kind unreal: tools\package.ps1 -Out packages the C++ build, DebugGame (Debug) and Shipping (Release), straight
-    # into the deploy folder. Co-op, the editor's -game, recording and previews stay in tools\run.ps1.
+    # Kind unreal: tools\package.ps1 -Out packages the C++ build as Shipping straight into the deploy folder (Debug
+    # isn't deployed; Run Debug opens the editor). Co-op, the editor's -game, recording and previews stay in
+    # tools\run.ps1.
     Exe       = 'Unreal.Playground.Cpp.exe'
     DebugArgs = @('-windowed', '-ResX=1920', '-ResY=1080', '-nosplash')
 }
