@@ -84,7 +84,34 @@ bool ASoulsGameMode::ShouldSkipTitleScreen()
 			return true;
 		}
 	}
-	return false;
+	return IsTourRun();
+}
+
+bool ASoulsGameMode::IsTourRun()
+{
+	// -tour or --tour: FParse::Param turns down the second spelling, so the switches are read token by token.
+	static const bool bTour = []()
+	{
+		TArray<FString> Tokens;
+		FString(FCommandLine::Get()).ParseIntoArrayWS(Tokens);
+		for (FString Token : Tokens)
+		{
+			if (!Token.StartsWith(TEXT("-")))
+			{
+				continue;
+			}
+			while (Token.StartsWith(TEXT("-")))
+			{
+				Token.RightChopInline(1);
+			}
+			if (Token.Equals(TEXT("tour"), ESearchCase::IgnoreCase))
+			{
+				return true;
+			}
+		}
+		return false;
+	}();
+	return bTour;
 }
 
 void ASoulsGameMode::ShowTitleScreen()

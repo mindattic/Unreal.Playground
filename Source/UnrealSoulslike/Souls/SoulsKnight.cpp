@@ -10,6 +10,7 @@
 #include "SoulsTorch.h"
 #include "SoulsMech.h"
 #include "SoulsFighter.h"
+#include "SoulsSynth.h"
 #include "Components/ShadowMergeComponent.h"
 #include "SoulsWallRun.h"
 #include "Animation/AnimInstance.h"
@@ -215,6 +216,7 @@ void ASoulsKnight::BeginPlay()
 	{
 		RunWhistleDemo();
 	}
+	bTour = Team == 0 && ASoulsGameMode::IsTourRun();
 #if !UE_BUILD_SHIPPING
 	// -SwordXform=x,y,z,pitch,yaw,roll[,scale] (and -ShieldXform=) to fit weapons without rebuilding content.
 	for (const TPair<const TCHAR*, UStaticMeshComponent*> Override : { TPair<const TCHAR*, UStaticMeshComponent*>(TEXT("SwordXform="), Sword.Get()),
@@ -2006,7 +2008,22 @@ void ASoulsKnight::JumpPressed()
 		return;
 	}
 	SetStance(EKnightStance::Standing);
+	if (CanJump())
+	{
+		SoulsSynth::Play(this, ESoulsSynth::Jump, GetActorLocation(), 0.5f);
+	}
 	Jump();
+}
+
+void ASoulsKnight::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	// A thud scaled by the fall speed; a step down off a kerb makes none.
+	const float Speed = -GetCharacterMovement()->Velocity.Z;
+	if (Speed > 350.f && !IsSwimming())
+	{
+		SoulsSynth::Play(this, ESoulsSynth::Land, GetActorLocation(), FMath::GetMappedRangeValueClamped(FVector2D(350.f, 1400.f), FVector2D(0.3f, 0.9f), Speed));
+	}
 }
 
 void ASoulsKnight::JumpReleased()
@@ -2759,9 +2776,14 @@ void ASoulsKnight::ToggleLockOn()
 	if (LockTarget.IsValid())
 	{
 		LockTarget = nullptr;
+		SoulsSynth::Play(this, ESoulsSynth::LockOff, GetActorLocation(), 0.4f);
 		return;
 	}
 	LockTarget = FindLockTarget();
+	if (LockTarget.IsValid())
+	{
+		SoulsSynth::Play(this, ESoulsSynth::LockOn, GetActorLocation(), 0.45f);
+	}
 	if (!LockTarget.IsValid() && Controller)
 	{
 		// Nothing to lock onto: recentre the camera behind the knight, like the games do.
@@ -2800,9 +2822,115 @@ void ASoulsKnight::UpdateLockOn(float DeltaSeconds)
 // Tick
 // ---------------------------------------------------------------------------------------------
 
+void ASoulsKnight::TickTour(float DeltaSeconds)
+{
+	APlayerController* PC = Cast<APlayerController>(Controller);
+	if (PC && PC->WasInputKeyJustPressed(EKeys::Escape))
+	{
+		UE_LOG(LogUnrealSoulslike, Log, TEXT("Tour: Esc pressed, quitting"));
+		bTour = false;
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (IsDead() || !Controller)
+	{
+		return;
+	}
+	TourTime += DeltaSeconds;
+
+	// The foe it is locked onto, else the nearest one standing.
+	ASoulsKnight* Foe = LockTarget.Get();
+	if (!Foe)
+	{
+		for (TActorIterator<ASoulsKnight> It(GetWorld()); It; ++It)
+		{
+			if (It->Team != Team && !It->IsDead() && (!Foe || GetDistanceTo(*It) < GetDistanceTo(Foe)))
+			{
+				Foe = *It;
+			}
+		}
+	}
+	const float Dist = Foe ? GetDistanceTo(Foe) : 0.f;
+	const FVector Dir = Foe ? (Foe->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FRotator(0.f, TourTime * 8.f, 0.f).Vector();
+
+	// Drink when hurt, as a player would.
+	if (GetHealthFraction() < 0.45f && TourTime - TourLastHeal > 8.f && !IsBusy())
+	{
+		TourLastHeal = TourTime;
+		HealPressed();
+		return;
+	}
+
+	if (!Foe || Dist > TourReach)
+	{
+		if (bTourBlocking)
+		{
+			BlockReleased();
+			bTourBlocking = false;
+		}
+		AddMovementInput(Dir, 1.f);
+		if (Foe && Dist < 1200.f && !LockTarget.IsValid())
+		{
+			ToggleLockOn();
+		}
+		if (!LockTarget.IsValid())
+		{
+			// A chase camera: behind her and a little above, turning slowly.
+			Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), FRotator(-14.f, Dir.Rotation().Yaw, 0.f), DeltaSeconds, 1.5f));
+		}
+		if (TourTime >= TourNextMove && (!Foe || Dist > 1200.f))
+		{
+			TourNextMove = TourTime + 6.f;
+			JumpPressed();
+		}
+		return;
+	}
+
+	if (TourTime < TourNextMove || IsBusy())
+	{
+		return;
+	}
+	if (bTourBlocking)
+	{
+		BlockReleased();
+		bTourBlocking = false;
+	}
+	// In reach: the kit in turn, through the same calls the buttons make.
+	switch (TourMove++ % 7)
+	{
+	case 0:
+	case 1:
+	case 3:
+		DoComboAttackStart();
+		TourNextMove = TourTime + 0.55f;
+		break;
+	case 2:
+		DoChargedAttackStart();
+		TourNextMove = TourTime + 1.6f;
+		break;
+	case 4:
+		DodgeToward(GetActorRightVector() * (TourMove % 2 == 0 ? 1.f : -1.f));
+		TourNextMove = TourTime + 1.f;
+		break;
+	case 5:
+		BlockPressed();
+		bTourBlocking = true;
+		TourNextMove = TourTime + 1.2f;
+		break;
+	default:
+		ParryPressed();
+		TourNextMove = TourTime + 1.f;
+		break;
+	}
+}
+
 void ASoulsKnight::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bTour)
+	{
+		TickTour(DeltaSeconds);
+	}
 	ActionElapsed += DeltaSeconds;
 	const float Now = GetWorld()->GetTimeSeconds();
 	UCharacterMovementComponent* Movement = GetCharacterMovement();

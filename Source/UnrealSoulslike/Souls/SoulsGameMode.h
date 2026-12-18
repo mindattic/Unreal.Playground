@@ -110,6 +110,9 @@ public:
 	// every automated/scripted run skips the title screen and boots straight into the island, unchanged.
 	static bool ShouldSkipTitleScreen();
 
+	// -tour or --tour: the player's knight plays itself for filming (ASoulsKnight::TickTour).
+	static bool IsTourRun();
+
 	// Clicked New Game on the title screen (or called directly when the title screen is skipped): hides the
 	// title screen and camera, possesses the player on the beach, then starts the island.
 	void StartNewGame();

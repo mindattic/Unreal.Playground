@@ -471,6 +471,7 @@ protected:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 	virtual bool CanJumpInternal_Implementation() const override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 	// Drives the action/busy state machine and plays its montage (or none); a roster sibling like
 	// ASoulsRanger uses this to register its own non-sword "attacks" the same way.
@@ -481,6 +482,18 @@ protected:
 	friend class USoulsWallRunComponent;
 
 private:
+	// -tour (or --tour): the player's knight plays itself for filming, through the same calls the buttons make. It
+	// runs at the nearest foe, locks on and works through the kit, drinks when hurt, and keeps going after a death.
+	void TickTour(float DeltaSeconds);
+	bool bTour = false;
+	bool bTourBlocking = false;
+	float TourTime = 0.f;
+	float TourNextMove = 0.f;
+	float TourLastHeal = -100.f;
+	int32 TourMove = 0;
+	// How close the tour closes in before it swings, in cm.
+	float TourReach = 230.f;
+
 	// Verification run (-KnightDemo): performs every move and screenshots it.
 	void RunVerificationDemo();
 	// -StealthDemo: dive prone, crawl, get up, then crouch-walk up behind a sentry and backstab it.
