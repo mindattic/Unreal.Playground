@@ -7,25 +7,14 @@
 #include "InputAction.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
-#include "UObject/ConstructorHelpers.h"
 
 USoulsCharacterRosterComponent::USoulsCharacterRosterComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// Defaulted here (rather than hand-set per level) so a fresh roster always has the two built-in
-	// characters; tools/build_souls_character.py builds both paths. Not fatal if either is missing
-	// yet (e.g. before the editor build step has run) - just logged, and the array stays short.
-	static ConstructorHelpers::FClassFinder<APawn> KnightBP(TEXT("/Game/Souls/BP_SoulsKnight"));
-	static ConstructorHelpers::FClassFinder<APawn> RangerBP(TEXT("/Game/Souls/BP_SoulsRanger"));
-	if (KnightBP.Succeeded())
-	{
-		RosterClasses.Add(KnightBP.Class);
-	}
-	if (RangerBP.Succeeded())
-	{
-		RosterClasses.Add(RangerBP.Class);
-	}
+	// The two built-in characters are NOT loaded here (see BeginPlay): this constructor runs for the class
+	// defaults, before the Niagara module has started in a packaged build, and BP_SoulsKnight pulls in the
+	// stateless NS_Damage, whose load then crashes in UNiagaraStatelessEmitter::Serialize (UNR-T194).
 }
 
 void USoulsCharacterRosterComponent::EnsureRosterInput()
@@ -46,6 +35,19 @@ void USoulsCharacterRosterComponent::EnsureRosterInput()
 void USoulsCharacterRosterComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	if (RosterClasses.IsEmpty())
+	{
+		// Defaulted here (rather than hand-set per level) so a fresh roster always has the two built-in
+		// characters; tools/build_souls_character.py builds both paths. Not fatal if either is missing
+		// yet (e.g. before the editor build step has run): the array just stays short.
+		for (const TCHAR* Path : { TEXT("/Game/Souls/BP_SoulsKnight.BP_SoulsKnight_C"), TEXT("/Game/Souls/BP_SoulsRanger.BP_SoulsRanger_C") })
+		{
+			if (UClass* Loaded = LoadClass<APawn>(nullptr, Path, nullptr, LOAD_Quiet | LOAD_NoWarn))
+			{
+				RosterClasses.Add(Loaded);
+			}
+		}
+	}
 	EnsureRosterInput();
 	APlayerController* PC = Cast<APlayerController>(GetOwner());
 	if (!PC)
