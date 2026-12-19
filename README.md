@@ -2,7 +2,7 @@
 # Unreal.Playground
 
 <!-- mindattic:showcase -->
-**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/unreal-playground/)**
+[![Unreal.Playground tour](https://mindattic.com/projects/unreal-playground/shots/unreal-playground-shot-00.jpg)](https://mindattic.com/projects/unreal-playground/)
 <!-- /mindattic:showcase -->
 
 Co-op souls-like demo: third-person combat on an isolated Hebrides island (Unreal Engine)
