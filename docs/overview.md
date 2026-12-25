@@ -104,6 +104,7 @@ co-op slice for two to four players, which finishes the product.
 | Crouch (toggle) | R3 | Ctrl / C |
 | Flask | RB | R |
 | Rest at grace / pick up / take a torch; elsewhere, whistle | D-pad up | F |
+| Pause menu (open and close) | Start | Esc |
 
 The keyboard mirrors the controller exactly. Y, LT and RT do nothing.
 

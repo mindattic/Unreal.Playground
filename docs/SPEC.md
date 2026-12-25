@@ -130,8 +130,13 @@ story is approved and prioritised in build order; the planner splits a story int
   - New Game is wired in C++ (`ASoulsGameMode::ShowTitleScreen`/`StartNewGame`, `UTitleScreenWidget`,
     `ATitleScreenCamera`); the WBP_TitleScreen Blueprint that draws the buttons is still editor/content work, out
     of scope for this repo's text-only agents.
-- **Pause menu** — UNR-T143 — MS-12. As a player Start/Esc pauses the game with Resume, Rest at last Site of Grace,
-  Quit to title and Quit game, navigable by pad and keyboard.
+- **Pause menu** — UNR-T143 — MS-12 — built in C++ (`UPauseMenuWidget`, `ASoulsGameMode::OpenPauseMenu`), not yet
+  played by hand. As a player Start/Esc pauses the game with Resume, Rest at last Site of Grace, Quit to title and
+  Quit game, navigable by pad and keyboard.
+  - Given the title screen or a dead player, when I press Start/Esc, then no menu opens; given the menu is open, the
+    same keys close it.
+  - Given no grace found yet, a boss fight, or a knight mid-action or off the ground, then Rest is greyed out.
+  - Both quits save nothing: the game has no save yet.
 
 #### F5.2 Ending — UNR-T134 — MS-12
 - **Ending after both bosses** — UNR-T144 — MS-12. As a player, felling both bosses plays a closing banner and a

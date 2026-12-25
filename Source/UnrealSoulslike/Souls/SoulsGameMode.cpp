@@ -12,15 +12,19 @@
 #include "CombatPlayerController.h"
 #include "Components/AudioComponent.h"
 #include "Engine/TargetPoint.h"
+#include "Components/ShadowMergeComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "MindAtticCapture.h"
 #include "MindAtticHeadless.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "PauseMenuWidget.h"
 #include "SoulslikeData.h"
 #include "TimerManager.h"
 #include "TitleScreenCamera.h"
@@ -39,6 +43,7 @@ ASoulsGameMode::ASoulsGameMode()
 	GraceClass = ASiteOfGrace::StaticClass();
 	TitleScreenWidgetClass = UTitleScreenWidget::StaticClass();
 	TitleScreenCameraClass = ATitleScreenCamera::StaticClass();
+	PauseMenuWidgetClass = UPauseMenuWidget::StaticClass();
 }
 
 void ASoulsGameMode::BeginPlay()
@@ -170,6 +175,106 @@ void ASoulsGameMode::StartNewGame()
 	}
 
 	StartIsland();
+}
+
+bool ASoulsGameMode::CanOpenPauseMenu() const
+{
+	// Not over the title screen or an open menu, and not in a filming run, where Esc quits (ASoulsKnight::TickTour).
+	if (bTitleScreenActive || PauseMenuInstance || IsTourRun())
+	{
+		return false;
+	}
+	// A dead player is watching YOU DIED; for a moment after it there is no pawn at all. In a mech or the star
+	// fighter the pawn isn't a knight, and the game still pauses.
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	const ASoulsKnight* Knight = Cast<ASoulsKnight>(Pawn);
+	return Pawn && !(Knight && Knight->IsDead());
+}
+
+void ASoulsGameMode::OpenPauseMenu()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PauseMenuWidgetClass || !CanOpenPauseMenu())
+	{
+		return;
+	}
+	PauseMenuInstance = CreateWidget<UPauseMenuWidget>(GetWorld(), PauseMenuWidgetClass);
+	if (!PauseMenuInstance)
+	{
+		return;
+	}
+	if (!PC->SetPause(true))
+	{
+		PauseMenuInstance = nullptr;
+		return;
+	}
+	// Whatever was held is let go, so nothing is still pressed when play resumes.
+	if (ASoulsKnight* Knight = GetPlayerKnight())
+	{
+		Knight->BlockReleased();
+	}
+	PC->FlushPressedKeys();
+
+	PauseMenuInstance->SetRestEnabled(CanRestAtLastGrace());
+	PauseMenuInstance->AddToViewport(100);
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(PauseMenuInstance->TakeWidget());
+	PC->SetInputMode(InputMode);
+	PC->bShowMouseCursor = true;
+}
+
+void ASoulsGameMode::ClosePauseMenu()
+{
+	if (!PauseMenuInstance)
+	{
+		return;
+	}
+	PauseMenuInstance->RemoveFromParent();
+	PauseMenuInstance = nullptr;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->bShowMouseCursor = false;
+		PC->SetPause(false);
+	}
+}
+
+bool ASoulsGameMode::CanRestAtLastGrace() const
+{
+	// As at the grace itself: not mid-action, not in a boss fight. And from firm ground only, so the knight
+	// isn't pulled out of a swim, a climb, a glide or a shadow half way through.
+	const ASoulsKnight* Knight = GetPlayerKnight();
+	return LastGrace.IsValid() && !bBossFightActive && Knight && !Knight->IsDead() && !Knight->IsBusy()
+		&& Knight->GetCharacterMovement()->IsMovingOnGround()
+		&& !(Knight->ShadowMelt && Knight->ShadowMelt->IsMerged());
+}
+
+void ASoulsGameMode::RestAtLastGrace()
+{
+	ClosePauseMenu();
+	if (!CanRestAtLastGrace())
+	{
+		return;
+	}
+	ASoulsKnight* Knight = GetPlayerKnight();
+	ASiteOfGrace* Grace = LastGrace.Get();
+	const FTransform Spot = Grace->GetRespawnTransform();
+	Knight->GetCharacterMovement()->StopMovementImmediately();
+	Knight->SetActorLocationAndRotation(Spot.GetLocation(), Spot.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	if (AController* Controller = Knight->GetController())
+	{
+		Controller->SetControlRotation(FRotator(0.f, Spot.Rotator().Yaw, 0.f));
+	}
+	Grace->Rest(Knight);
+}
+
+void ASoulsGameMode::QuitToTitle()
+{
+	ClosePauseMenu();
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		PC->RestartLevel();
+	}
 }
 
 void ASoulsGameMode::StartIsland()
@@ -511,6 +616,7 @@ void ASoulsGameMode::KnightDied(ASoulsKnight* Knight)
 
 void ASoulsGameMode::GraceDiscovered(ASiteOfGrace* Grace)
 {
+	LastGrace = Grace;
 	ShowBanner(NSLOCTEXT("Souls", "GraceDiscovered", "LOST GRACE DISCOVERED"), FLinearColor(0.95f, 0.82f, 0.5f), 3.5f);
 	if (GraceSound)
 	{
@@ -525,6 +631,7 @@ void ASoulsGameMode::RestAtGrace(ASiteOfGrace* Grace, ASoulsKnight* Knight)
 		ShowBanner(NSLOCTEXT("Souls", "NoRest", "Cannot rest while foes are near"), FLinearColor(0.8f, 0.78f, 0.72f), 2.f);
 		return;
 	}
+	LastGrace = Grace;
 	Knight->RestoreAll();
 	if (ACombatPlayerController* PC = Cast<ACombatPlayerController>(Knight->GetController()))
 	{
@@ -575,6 +682,15 @@ void ASoulsGameMode::EndBossFight(bool bWon)
 void ASoulsGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// Opens only: the game mode doesn't tick while paused, and the menu closes itself on the same keys.
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))
+		{
+			OpenPauseMenu();
+			return;
+		}
+	}
 	const ASoulsKnight* Player = GetPlayerKnight();
 	if (bBossFightActive)
 	{

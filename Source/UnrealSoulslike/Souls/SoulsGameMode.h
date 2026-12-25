@@ -11,6 +11,7 @@ class USoundBase;
 class UAudioComponent;
 class UTitleScreenWidget;
 class ATitleScreenCamera;
+class UPauseMenuWidget;
 
 USTRUCT()
 struct FSoulsSpawn
@@ -117,6 +118,21 @@ public:
 	// title screen and camera, possesses the player on the beach, then starts the island.
 	void StartNewGame();
 
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|PauseMenu")
+	TSubclassOf<UPauseMenuWidget> PauseMenuWidgetClass;
+
+	// The pause menu (UNR-T143). Esc or Start opens it in play, never over the title screen or while the player
+	// is dead; the game stands still until it closes.
+	void OpenPauseMenu();
+	void ClosePauseMenu();
+
+	// Back to the last Site of Grace found or rested at, then the same rest as pressing Interact there.
+	bool CanRestAtLastGrace() const;
+	void RestAtLastGrace();
+
+	// Reloads the level, which starts at the title screen. Nothing is saved, as when quitting from the title.
+	void QuitToTitle();
+
 	FText ToastText;
 	float ToastTime = -100.f;
 	void ShowToast(const FText& Text);
@@ -174,6 +190,13 @@ private:
 	TObjectPtr<ATitleScreenCamera> TitleScreenCameraInstance;
 
 	bool bTitleScreenActive = false;
+
+	bool CanOpenPauseMenu() const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPauseMenuWidget> PauseMenuInstance;
+
+	TWeakObjectPtr<ASiteOfGrace> LastGrace;
 
 	bool bBossFightActive = false;
 	int32 ActiveBossSpawn = INDEX_NONE;
