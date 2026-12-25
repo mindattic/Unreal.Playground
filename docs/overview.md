@@ -105,6 +105,7 @@ co-op slice for two to four players, which finishes the product.
 | Flask | RB | R |
 | Rest at grace / pick up / take a torch; elsewhere, whistle | D-pad up | F |
 | Pause menu (open and close) | Start | Esc |
+| Skip the ending and credits (hold) | A, B or Start | Esc, Space or Enter |
 
 The keyboard mirrors the controller exactly. Y, LT and RT do nothing.
 

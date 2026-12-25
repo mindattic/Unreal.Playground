@@ -12,6 +12,7 @@ class UAudioComponent;
 class UTitleScreenWidget;
 class ATitleScreenCamera;
 class UPauseMenuWidget;
+class UEndingWidget;
 
 USTRUCT()
 struct FSoulsSpawn
@@ -133,6 +134,25 @@ public:
 	// Reloads the level, which starts at the title screen. Nothing is saved, as when quitting from the title.
 	void QuitToTitle();
 
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|Ending")
+	TSubclassOf<UEndingWidget> EndingWidgetClass;
+
+	// Play goes on this long after the last boss falls, while GREAT ENEMY FELLED shows (6 s).
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|Ending", meta = (ClampMin = 0.1))
+	float EndingDelay = 6.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Souls|Ending")
+	float ClosingBannerSeconds = 6.f;
+
+	// Both bosses are felled and the ending is on its way or playing: the player can't be hurt any more.
+	bool IsIslandWon() const { return bIslandWon; }
+
+	// The closing banner and credits are up, over the paused island.
+	bool IsEndingPlaying() const { return bEndingPlaying; }
+
+	// What BannerTime is measured on: game time, or real time once the ending has paused the game.
+	float GetBannerClock() const;
+
 	FText ToastText;
 	float ToastTime = -100.f;
 	void ShowToast(const FText& Text);
@@ -197,6 +217,17 @@ private:
 	TObjectPtr<UPauseMenuWidget> PauseMenuInstance;
 
 	TWeakObjectPtr<ASiteOfGrace> LastGrace;
+
+	// The ending (UNR-T144).
+	bool AreBothBossesFelled() const;
+	void StartEnding();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UEndingWidget> EndingInstance;
+
+	bool bIslandWon = false;
+	bool bEndingPlaying = false;
+	FTimerHandle EndingTimer;
 
 	bool bBossFightActive = false;
 	int32 ActiveBossSpawn = INDEX_NONE;

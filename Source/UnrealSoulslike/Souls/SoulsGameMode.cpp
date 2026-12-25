@@ -13,6 +13,7 @@
 #include "Components/AudioComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Components/ShadowMergeComponent.h"
+#include "EndingWidget.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -44,6 +45,7 @@ ASoulsGameMode::ASoulsGameMode()
 	TitleScreenWidgetClass = UTitleScreenWidget::StaticClass();
 	TitleScreenCameraClass = ATitleScreenCamera::StaticClass();
 	PauseMenuWidgetClass = UPauseMenuWidget::StaticClass();
+	EndingWidgetClass = UEndingWidget::StaticClass();
 }
 
 void ASoulsGameMode::BeginPlay()
@@ -179,8 +181,9 @@ void ASoulsGameMode::StartNewGame()
 
 bool ASoulsGameMode::CanOpenPauseMenu() const
 {
-	// Not over the title screen or an open menu, and not in a filming run, where Esc quits (ASoulsKnight::TickTour).
-	if (bTitleScreenActive || PauseMenuInstance || IsTourRun())
+	// Not over the title screen, an open menu or the ending, and not in a filming run, where Esc quits
+	// (ASoulsKnight::TickTour).
+	if (bTitleScreenActive || PauseMenuInstance || bEndingPlaying || IsTourRun())
 	{
 		return false;
 	}
@@ -275,6 +278,63 @@ void ASoulsGameMode::QuitToTitle()
 	{
 		PC->RestartLevel();
 	}
+}
+
+bool ASoulsGameMode::AreBothBossesFelled() const
+{
+	// Counts what is felled, not the order. A map with only one of the two (the test arena) has no ending.
+	bool bWarden = false;
+	bool bShade = false;
+	for (const FSoulsSpawn& Spawn : Spawns)
+	{
+		if (!Spawn.bBoss)
+		{
+			continue;
+		}
+		if (!Spawn.bDefeated)
+		{
+			return false;
+		}
+		bWarden |= Spawn.Class == BossClass;
+		bShade |= Spawn.Class == ShadowBossClass;
+	}
+	return bWarden && bShade;
+}
+
+void ASoulsGameMode::StartEnding()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || bEndingPlaying)
+	{
+		return;
+	}
+	ClosePauseMenu();
+	bEndingPlaying = true;
+	EndingInstance = EndingWidgetClass ? CreateWidget<UEndingWidget>(GetWorld(), EndingWidgetClass) : nullptr;
+	if (!EndingInstance)
+	{
+		QuitToTitle();
+		return;
+	}
+	// The island stands still from here, so nothing can move, hurt or be hurt, and all input goes to the credits.
+	// Pause, input mode, music and HUD all start afresh when QuitToTitle reloads the level.
+	if (ASoulsKnight* Knight = GetPlayerKnight())
+	{
+		Knight->BlockReleased();
+	}
+	PC->FlushPressedKeys();
+	PC->SetPause(true);
+	ShowBanner(NSLOCTEXT("Souls", "IsleAtPeace", "THE ISLE IS AT PEACE"), FLinearColor(0.95f, 0.82f, 0.5f), ClosingBannerSeconds);
+	if (GraceSound)
+	{
+		UGameplayStatics::PlaySound2D(this, GraceSound, 0.9f);
+	}
+	EndingInstance->SetBannerSeconds(ClosingBannerSeconds);
+	EndingInstance->AddToViewport(200);
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(EndingInstance->TakeWidget());
+	PC->SetInputMode(InputMode);
+	PC->bShowMouseCursor = false;
 }
 
 void ASoulsGameMode::StartIsland()
@@ -534,8 +594,13 @@ void ASoulsGameMode::ShowBanner(const FText& Text, const FLinearColor& Color, fl
 {
 	BannerText = Text;
 	BannerColor = Color;
-	BannerTime = GetWorld()->GetTimeSeconds();
+	BannerTime = GetBannerClock();
 	BannerDuration = Duration;
+}
+
+float ASoulsGameMode::GetBannerClock() const
+{
+	return bEndingPlaying ? GetWorld()->GetRealTimeSeconds() : GetWorld()->GetTimeSeconds();
 }
 
 void ASoulsGameMode::KnightDied(ASoulsKnight* Knight)
@@ -547,6 +612,10 @@ void ASoulsGameMode::KnightDied(ASoulsKnight* Knight)
 	UE_LOG(LogUnrealSoulslike, Log, TEXT("Knight died: %s (team %d) at %s"), *Knight->GetName(), Knight->Team, *Knight->GetActorLocation().ToString());
 	if (Knight->Team == 0)
 	{
+		if (bIslandWon)
+		{
+			return; // fell off the world before the ending began: back at grace, and it still plays
+		}
 		MindAttic::Media::Capture::Raise(TEXT("player-died"), MindAttic::Media::Capture::Data()
 			.Str(TEXT("knight"), Knight->GetName())
 			.Bool(TEXT("bossFight"), bBossFightActive));
@@ -610,6 +679,13 @@ void ASoulsGameMode::KnightDied(ASoulsKnight* Knight)
 		if (FelledSound)
 		{
 			UGameplayStatics::PlaySound2D(this, FelledSound, 1.f);
+		}
+		// The last blow wins even if the player died just before it. Runs that skip the title screen (-tour, demos,
+		// shots, headless) have none to return to, and co-op gets its own ending (UNR-T182).
+		if (!bIslandWon && AreBothBossesFelled() && !ShouldSkipTitleScreen() && GetNetMode() == NM_Standalone)
+		{
+			bIslandWon = true;
+			GetWorldTimerManager().SetTimer(EndingTimer, this, &ASoulsGameMode::StartEnding, EndingDelay, false);
 		}
 	}
 }

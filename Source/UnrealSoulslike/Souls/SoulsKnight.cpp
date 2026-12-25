@@ -2502,6 +2502,12 @@ void ASoulsKnight::LoseHealth(float Amount, AActor* Source)
 	{
 		return;
 	}
+	// Both bosses are felled and the ending is coming: nothing takes the win away.
+	const ASoulsGameMode* GameMode = Team == 0 ? GetWorld()->GetAuthGameMode<ASoulsGameMode>() : nullptr;
+	if (GameMode && GameMode->IsIslandWon())
+	{
+		return;
+	}
 	CurrentHP -= Amount;
 	LastDamagedTime = GetWorld()->GetTimeSeconds();
 	if (LifeBarWidget)

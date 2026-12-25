@@ -139,8 +139,15 @@ story is approved and prioritised in build order; the planner splits a story int
   - Both quits save nothing: the game has no save yet.
 
 #### F5.2 Ending — UNR-T134 — MS-12
-- **Ending after both bosses** — UNR-T144 — MS-12. As a player, felling both bosses plays a closing banner and a
-  credits roll built from the SourceArt CREDITS files, then returns me to the title screen.
+- **Ending after both bosses** — UNR-T144 — MS-12 — built in C++ (`ASoulsGameMode::StartEnding`, `UEndingWidget`), not
+  yet played by hand. As a player, felling both bosses plays a closing banner and a credits roll built from the
+  SourceArt CREDITS files, then returns me to the title screen.
+  - Given both bosses are felled, in either order, when GREAT ENEMY FELLED has faded, then the island pauses and the
+    closing banner and credits play. From the last blow I can't be hurt; if I died in the same moment, the win stands.
+  - Given the ending, when I hold Esc, Space or Enter (A, B or Start on a pad), then it skips to the title screen.
+  - Given `-tour`, `--headless` or any demo or shots flag, then the ending doesn't play.
+  - `tools/build_credits.ps1` runs before every build and copies every CREDITS file into
+    `Source/UnrealSoulslike/Souls/SoulsCreditsText.inl`, so a packaged game has them.
 
 #### F5.3 Playthrough pass — UNR-T135 — MS-12
 - **Full Release playthrough** — UNR-T145 — MS-12. The Shipping package is played with capture from title to ending;

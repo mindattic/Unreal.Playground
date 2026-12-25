@@ -80,6 +80,13 @@ void ASoulsHUD::DrawHUD()
 	ASoulsKnight* Knight = Cast<ASoulsKnight>(GetOwningPawn());
 	const ASoulsGameMode* GameMode = GetWorld()->GetAuthGameMode<ASoulsGameMode>();
 
+	if (GameMode && GameMode->IsEndingPlaying())
+	{
+		// The ending clears the screen for its closing banner.
+		DrawBanner(GameMode->GetBannerClock());
+		return;
+	}
+
 	if (Knight && !Knight->IsDead())
 	{
 		// Vitals, top-left. Bars lengthen with the pool, as in the games.
