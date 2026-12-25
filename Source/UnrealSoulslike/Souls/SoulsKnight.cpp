@@ -144,6 +144,8 @@ void ASoulsKnight::BeginPlay()
 
 	ApplyBodyMaterials(BodyMaterials);
 	BaseMeshZ = GetMesh()->GetRelativeLocation().Z;
+	GrappleMeshLocation = GetMesh()->GetRelativeLocation();
+	GrappleMeshRotation = GetMesh()->GetRelativeRotation().Quaternion();
 	if (UMaterialInterface* LineMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Souls/FX/M_GrappleLine.M_GrappleLine")))
 	{
 		GrappleLine->SetMaterial(0, LineMaterial);
@@ -1223,6 +1225,13 @@ void ASoulsKnight::OnBecomeActive()
 
 void ASoulsKnight::OnBecomeInactive()
 {
+	// Switched away from in mid-grapple: let go of the line first, or it (and a hooked foe) would hang there.
+	if (GrappleMode != EGrappleMode::None)
+	{
+		EndGrapple(false);
+	}
+	ClearGrappleBeat(0.f);
+	bGrappleLandPending = false;
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
 	SetActorEnableCollision(false);
@@ -1392,6 +1401,7 @@ void ASoulsKnight::PlayAction(EKnightAction NewAction, UAnimMontage* Montage, fl
 	{
 		SetTalking(false);
 	}
+	ClearGrappleBeat(0.1f); // a missed throw's recovery or a landing gives way to whatever comes next
 	Action = NewAction;
 	ActionElapsed = 0.f;
 	ActionDuration = Duration;
@@ -1414,6 +1424,7 @@ void ASoulsKnight::EndAction()
 {
 	Action = EKnightAction::None;
 	bComboQueued = false;
+	ClearGrappleBeat(0.2f);
 	CriticalVictim = nullptr;
 	if (bBlockHeld)
 	{
@@ -1427,6 +1438,7 @@ void ASoulsKnight::Interrupt()
 	{
 		EndGrapple(false);
 	}
+	ClearGrappleBeat(0.1f);
 	GetWorldTimerManager().ClearTimer(PounceTimer);
 	bPounceAirborne = false;
 	GetWorldTimerManager().ClearTimer(HealTimer);
@@ -2024,6 +2036,15 @@ void ASoulsKnight::Landed(const FHitResult& Hit)
 	{
 		SoulsSynth::Play(this, ESoulsSynth::Land, GetActorLocation(), FMath::GetMappedRangeValueClamped(FVector2D(350.f, 1400.f), FVector2D(0.3f, 0.9f), Speed));
 	}
+	// Down off a grapple's haul: the knees take the fall, unless the knight is already doing something else.
+	if (bGrappleLandPending)
+	{
+		bGrappleLandPending = false;
+		if (!IsDead() && !IsBusy() && !bBlocking && !IsSwimming())
+		{
+			StartGrappleLanding(Speed);
+		}
+	}
 }
 
 void ASoulsKnight::JumpReleased()
@@ -2040,7 +2061,7 @@ void ASoulsKnight::DodgeToward(const FVector& Direction)
 	// A swing less than half done (the blade not yet down) can be rolled out of, and so can its
 	// recovery; the moment of the strike itself can't.
 	const bool bEarlySwing = IsAttacking() && ActionElapsed < ActionDuration * 0.5f;
-	const bool bCancelable = Action == EKnightAction::None || bEarlySwing
+	const bool bCancelable = Action == EKnightAction::None || bEarlySwing || GrappleBeat == EGrappleBeat::Miss
 		|| (IsAttacking() && ActionElapsed > ActionDuration * 0.65f);
 	if (!bCancelable || !SpendStamina(RollCost))
 	{
@@ -2699,6 +2720,8 @@ void ASoulsKnight::HandleDeath()
 	{
 		EndGrapple(false);
 	}
+	ClearGrappleBeat(0.1f);
+	bGrappleLandPending = false;
 	CustomTimeDilation = 1.f;
 	Action = EKnightAction::None;
 	bBlocking = false;

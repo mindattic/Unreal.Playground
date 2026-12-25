@@ -5,10 +5,12 @@
 #include "SoulsEnemy.h"
 #include "GrapplePoint.h"
 #include "SoulsTorch.h"
+#include "SoulsWallRun.h"
 #include "UnrealSoulslike.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/ShadowMergeComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -21,8 +23,20 @@
 namespace
 {
 	const FName AbilityOffHand(TEXT("hand_l"));
-	constexpr float AbilityHookThrowTime = 0.22f;
-	constexpr float AbilityGrappleSpeed = 3600.f;   // the zip
+	// The grapple's poses (UNR-T45): fractions of clips the knight already has. AM_GuardBreak's off arm flies
+	// back and sweeps round to the front (the throw), and its first moments rock the body back off an
+	// outstretched arm (the heave on the line). AM_Throw holds the off arm straight out along the line.
+	// AM_Heal's off hand is up at head height, then comes down to the hip.
+	constexpr float AbilityThrowFrom = 0.1f;
+	constexpr float AbilityCastPose = 0.4f;
+	constexpr float AbilityHeaveTaut = 0.08f;
+	constexpr float AbilityHeaveFull = 0.25f;
+	constexpr float AbilityHaulArmUp = 0.35f;
+	constexpr float AbilityHaulArmDown = 0.85f;
+	constexpr float AbilityThrowNoClip = 0.2f;       // the throw's length with no clip to time it by
+	constexpr float AbilityBeatLimit = 3.f;          // no beat lasts this long: a stuck one is let go
+	constexpr float AbilityReelFoeSpeed = 1.15f;     // a foe comes in this much faster than you go out
+	constexpr float AbilityFoeReach = 250.f;         // closer than this to the big one, the leap connects
 	constexpr float AbilityLaunchUp = 1250.f;        // flung up and over the ledge on arrival...
 	constexpr float AbilityLaunchForward = 700.f;    // ...and on past it
 	constexpr float AbilityGlideSpeed = 1150.f;      // gliding: forward speed
@@ -155,64 +169,227 @@ void ASoulsKnight::StartGrapple(AActor* Target)
 		GrappleHook = Target->GetActorLocation() + FVector(0.f, 0.f, 30.f);
 	}
 	FaceTowards(GrappleHook);
-	PlayAction(EKnightAction::Grapple, ThrowMontage, 0.55f);
+	PlayAction(EKnightAction::Grapple, nullptr, 1.f);
 	GetWorldTimerManager().ClearTimer(ActionTimer); // the grapple ends itself
-	bGrappleFlying = false;
 	GrappleT = 0.f;
-	GrappleLine->SetVisibility(true);
+	GrappleSpeed = 0.f;
+	SetGrappleBeat(EGrappleBeat::Throw);
+	PlayGrapplePose(GuardBreakMontage, 0.06f, GrappleThrowRate, AbilityThrowFrom);
 	PlaySound(RollSound, 0.4f);
-	GetWorldTimerManager().SetTimer(GrappleTimer, this, &ASoulsKnight::LaunchGrapple, AbilityHookThrowTime, false);
 }
 
-void ASoulsKnight::LaunchGrapple()
+void ASoulsKnight::SetGrappleBeat(EGrappleBeat Beat)
 {
-	AActor* Target = GrappleTarget.Get();
-	ASoulsKnight* Foe = Cast<ASoulsKnight>(Target);
-	if (!Target || (Foe && !Foe->CanBeLockedOn()))
+	GrappleBeat = Beat;
+	GrappleBeatTime = 0.f;
+	GrappleLine->SetVisibility(Beat == EGrappleBeat::Cast || Beat == EGrappleBeat::Reel || Beat == EGrappleBeat::Haul || Beat == EGrappleBeat::Miss);
+}
+
+void ASoulsKnight::PlayGrapplePose(UAnimMontage* Montage, float BlendIn, float Rate, float StartFraction)
+{
+	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	GrapplePose = Montage;
+	if (Anim && Montage)
 	{
-		EndGrapple(false);
-		return;
+		Anim->Montage_PlayWithBlendIn(Montage, FAlphaBlendArgs(BlendIn), Rate, EMontagePlayReturnType::MontageLength, Montage->GetPlayLength() * StartFraction);
 	}
-	ACharacter* Mover = GrappleMode == EGrappleMode::ReelFoe ? static_cast<ACharacter*>(Foe) : static_cast<ACharacter*>(this);
-	GrappleStart = Mover->GetActorLocation();
-	float Speed = AbilityGrappleSpeed;
-	if (GrappleMode == EGrappleMode::ToPoint)
+}
+
+void ASoulsKnight::HoldGrapplePose(float Fraction)
+{
+	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	const UAnimMontage* Montage = GrapplePose.Get();
+	if (Anim && Montage && Anim->Montage_IsActive(Montage))
 	{
-		GrappleEnd = Cast<AGrapplePoint>(Target)->GetLandingLocation(GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		Anim->Montage_Pause(Montage);
+		Anim->Montage_SetPosition(Montage, Montage->GetPlayLength() * Fraction);
 	}
-	else if (GrappleMode == EGrappleMode::ToFoe)
+}
+
+void ASoulsKnight::StopGrapplePose(float BlendOut)
+{
+	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	const UAnimMontage* Montage = GrapplePose.Get();
+	if (Anim && Montage && Anim->Montage_IsActive(Montage))
 	{
-		GrappleEnd = Foe->GetActorLocation();
+		Anim->Montage_Stop(BlendOut, Montage);
 	}
-	else
+	GrapplePose = nullptr;
+}
+
+void ASoulsKnight::ClearGrappleBeat(float BlendOut)
+{
+	if (GrappleBeat == EGrappleBeat::Miss || GrappleBeat == EGrappleBeat::Land)
 	{
-		GrappleEnd = GetActorLocation() + GetActorForwardVector() * 150.f;
-		// The foe is yanked off its feet and can't act until it lands at your blade.
-		Foe->Interrupt();
-		Foe->PlayAction(EKnightAction::Staggered, Foe->HitMontage, 2.f);
-		Speed *= 1.15f;
+		SetGrappleBeat(EGrappleBeat::None);
+		StopGrapplePose(BlendOut);
 	}
-	GrappleDuration = FMath::Clamp(FVector::Dist(GrappleStart, GrappleEnd) / Speed, 0.3f, 1.25f);
-	UCharacterMovementComponent* Movement = Mover->GetCharacterMovement();
-	Movement->SetMovementMode(MOVE_Falling);
-	Movement->GravityScale = 0.f;
-	bGrappleFlying = true;
-	PlayRandomSound(SwingSounds, 0.5f);
 }
 
 void ASoulsKnight::TickGrapple(float DeltaSeconds)
 {
-	if (GrappleMode == EGrappleMode::None || !bGrappleFlying)
+	GrappleBeatTime += DeltaSeconds;
+	if (IsSwimming())
+	{
+		bGrappleLandPending = false;
+	}
+	if (GrappleMode != EGrappleMode::None)
+	{
+		const AActor* Target = GrappleTarget.Get();
+		ASoulsKnight* Foe = Cast<ASoulsKnight>(GrappleTarget.Get());
+		const float Reach = (GrappleMode == EGrappleMode::ToPoint ? GrappleRange : GrappleFoeRange) * GrappleReachSlack;
+		// Gone, dead, melted into shadow, or out of reach: the hook has nothing to hold.
+		const bool bLost = !Target || (Foe && !Foe->CanBeLockedOn())
+			|| FVector::Dist(Target->GetActorLocation(), GetActorLocation()) > Reach;
+		if (bLost || GrappleBeatTime > AbilityBeatLimit)
+		{
+			if (GrappleBeat == EGrappleBeat::Reel || GrappleBeat == EGrappleBeat::Haul)
+			{
+				EndGrapple(false);
+			}
+			else
+			{
+				MissGrapple();
+			}
+		}
+		else
+		{
+			if (Foe)
+			{
+				GrappleHook = Foe->GetActorLocation() + FVector(0.f, 0.f, 30.f);
+				FaceTowards(GrappleHook);
+			}
+			switch (GrappleBeat)
+			{
+			case EGrappleBeat::Throw:
+			{
+				// The hook leaves the hand on the clip's release frame.
+				const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+				const UAnimMontage* Clip = GrapplePose.Get();
+				const bool bReleased = Anim && Clip && Anim->Montage_IsActive(Clip)
+					? Anim->Montage_GetPosition(Clip) >= Clip->GetPlayLength() * GrappleReleaseFraction
+					: GrappleBeatTime >= AbilityThrowNoClip;
+				if (bReleased)
+				{
+					ReleaseHook();
+				}
+				break;
+			}
+			case EGrappleBeat::Cast:
+				TickHook(DeltaSeconds, Foe);
+				break;
+			case EGrappleBeat::Reel:
+			{
+				const float Taut = FMath::Clamp(GrappleBeatTime / FMath::Max(GrappleReelTime, 0.01f), 0.f, 1.f);
+				HoldGrapplePose(AbilityHeaveTaut * Taut);
+				if (Taut >= 1.f)
+				{
+					StartHaul(Foe);
+				}
+				break;
+			}
+			case EGrappleBeat::Haul:
+				TickHaul(DeltaSeconds, Foe);
+				break;
+			default:
+				EndGrapple(false);
+				break;
+			}
+		}
+	}
+	else if (GrappleBeat == EGrappleBeat::Miss && GrappleLine->IsVisible())
+	{
+		// The empty hook comes back to the hand.
+		const FVector Hand = GetMesh()->GetSocketLocation(AbilityOffHand);
+		GrappleTip = FMath::VInterpConstantTo(GrappleTip, Hand, DeltaSeconds, GrappleHookSpeed);
+		if (FVector::DistSquared(GrappleTip, Hand) < FMath::Square(30.f))
+		{
+			GrappleLine->SetVisibility(false);
+		}
+	}
+	TickGrappleLanding();
+	TickGrappleLean(DeltaSeconds);
+}
+
+void ASoulsKnight::ReleaseHook()
+{
+	GrappleTip = GetMesh()->GetSocketLocation(AbilityOffHand);
+	SetGrappleBeat(EGrappleBeat::Cast);
+	// The arm stays out after it, along the line.
+	PlayGrapplePose(ThrowMontage, 0.08f, 1.f, AbilityCastPose);
+	HoldGrapplePose(AbilityCastPose);
+	PlayRandomSound(SwingSounds, 0.5f);
+}
+
+void ASoulsKnight::TickHook(float DeltaSeconds, ASoulsKnight* Foe)
+{
+	const FVector From = GrappleTip;
+	GrappleTip = FMath::VInterpConstantTo(From, GrappleHook, DeltaSeconds, GrappleHookSpeed);
+	if (Foe)
+	{
+		// Thrown at a locked foe behind a wall (nothing checked the view): it clatters off the wall.
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(GrappleHook), false, this);
+		Params.AddIgnoredActor(Foe);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, From, GrappleTip, ECC_Visibility, Params) && !Cast<APawn>(Hit.GetActor()))
+		{
+			GrappleTip = Hit.ImpactPoint;
+			MissGrapple();
+			return;
+		}
+	}
+	if (!GrappleTip.Equals(GrappleHook, 1.f))
 	{
 		return;
 	}
-	AActor* Target = GrappleTarget.Get();
-	ASoulsKnight* Foe = Cast<ASoulsKnight>(Target);
-	if (!Target || (Foe && !Foe->CanBeLockedOn()))   // dead, or melted into shadow
+	// Rolled clear of it.
+	if (Foe && Foe->Action == EKnightAction::Roll && Foe->ActionElapsed >= Foe->RollInvulnerableStart && Foe->ActionElapsed <= Foe->RollInvulnerableEnd)
 	{
-		EndGrapple(false);
+		MissGrapple();
 		return;
 	}
+	HookBites(Foe);
+}
+
+void ASoulsKnight::HookBites(ASoulsKnight* Foe)
+{
+	SetGrappleBeat(EGrappleBeat::Reel);
+	PlayGrapplePose(GuardBreakMontage, 0.06f, 1.f, 0.f);
+	HoldGrapplePose(0.f);
+	PlayRandomSound(BlockSounds, 0.4f);
+	if (GrappleMode == EGrappleMode::ReelFoe && Foe)
+	{
+		// The foe is yanked off its feet and can't act until it lands at your blade.
+		Foe->Interrupt();
+		Foe->PlayAction(EKnightAction::Staggered, Foe->HitMontage, 2.f);
+	}
+}
+
+void ASoulsKnight::StartHaul(ASoulsKnight* Foe)
+{
+	ACharacter* Mover = GrappleMode == EGrappleMode::ReelFoe ? static_cast<ACharacter*>(Foe) : static_cast<ACharacter*>(this);
+	GrappleStart = Mover->GetActorLocation();
+	GrappleT = 0.f;
+	GrappleSpeed = 0.f;
+	if (const AGrapplePoint* Point = Cast<AGrapplePoint>(GrappleTarget.Get()))
+	{
+		GrappleEnd = Point->GetLandingLocation(GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
+	UCharacterMovementComponent* Movement = Mover->GetCharacterMovement();
+	Movement->SetMovementMode(MOVE_Falling);
+	Movement->GravityScale = 0.f;
+	SetGrappleBeat(EGrappleBeat::Haul);
+	if (GrappleMode != EGrappleMode::ReelFoe)
+	{
+		// Off your feet, the off hand high on the line. (Reeling a foe in goes on with the heave.)
+		PlayGrapplePose(HealMontage, 0.12f, 1.f, AbilityHaulArmUp);
+		HoldGrapplePose(AbilityHaulArmUp);
+	}
+	PlayRandomSound(SwingSounds, 0.5f);
+}
+
+void ASoulsKnight::TickHaul(float DeltaSeconds, ASoulsKnight* Foe)
+{
 	ACharacter* Mover = GrappleMode == EGrappleMode::ReelFoe ? static_cast<ACharacter*>(Foe) : static_cast<ACharacter*>(this);
 
 	// The far end can move: the foe you're flying at, or you, the one reeling.
@@ -220,17 +397,23 @@ void ASoulsKnight::TickGrapple(float DeltaSeconds)
 	{
 		const FVector Back = (GetActorLocation() - Foe->GetActorLocation()).GetSafeNormal2D();
 		GrappleEnd = Foe->GetActorLocation() + Back * (95.f * Foe->GetActorScale3D().X + 45.f) + FVector(0.f, 0.f, 40.f);
-		GrappleHook = Foe->GetActorLocation() + FVector(0.f, 0.f, 30.f);
 	}
 	else if (GrappleMode == EGrappleMode::ReelFoe)
 	{
 		GrappleEnd = GetActorLocation() + GetActorForwardVector() * 150.f;
-		GrappleHook = Foe->GetActorLocation() + FVector(0.f, 0.f, 30.f);
-		FaceTowards(Foe->GetActorLocation());
 	}
 
-	GrappleT = FMath::Min(GrappleT + DeltaSeconds / FMath::Max(GrappleDuration, 0.05f), 1.f);
-	const float T = 1.f - FMath::Square(1.f - GrappleT); // ease out
+	// The line winds up to speed, and how far along it the body is follows from that.
+	const bool bLineIn = GrappleT >= 1.f;
+	const float TopSpeed = GrappleHaulSpeed * (GrappleMode == EGrappleMode::ReelFoe ? AbilityReelFoeSpeed : 1.f);
+	GrappleSpeed = FMath::Min(GrappleSpeed + GrappleHaulAcceleration * DeltaSeconds, FMath::Max(TopSpeed, 100.f));
+	const float Length = FMath::Max(FVector::Dist(GrappleStart, GrappleEnd), 50.f);
+	GrappleT = FMath::Min(GrappleT + GrappleSpeed * DeltaSeconds / Length, 1.f);
+	const float T = GrappleT;
+	// The arm draws in as the line shortens: a foe is heaved in, or the knight pulls up past its own hand.
+	HoldGrapplePose(GrappleMode == EGrappleMode::ReelFoe
+		? FMath::Lerp(AbilityHeaveTaut, AbilityHeaveFull, T)
+		: FMath::Lerp(AbilityHaulArmUp, AbilityHaulArmDown, FMath::Clamp((T - 0.35f) / 0.65f, 0.f, 1.f)));
 	const float Lift = GrappleMode == EGrappleMode::ToPoint ? FMath::Max(160.f, FVector::Dist(GrappleStart, GrappleEnd) * 0.22f) : 70.f;
 	const FVector Control = (GrappleStart + GrappleEnd) * 0.5f + FVector(0.f, 0.f, Lift);
 	const FVector Point = FMath::Lerp(FMath::Lerp(GrappleStart, Control, T), FMath::Lerp(Control, GrappleEnd, T), T);
@@ -243,30 +426,129 @@ void ASoulsKnight::TickGrapple(float DeltaSeconds)
 	}
 
 	const float Remaining = FVector::Dist(Mover->GetActorLocation(), GrappleEnd);
-	if (GrappleT >= 1.f || (GrappleMode != EGrappleMode::ToPoint && Remaining < 70.f))
+	// A frame after the line is all in, so the last stretch is flown rather than skipped.
+	if (bLineIn || (GrappleMode != EGrappleMode::ToPoint && Remaining < 70.f))
 	{
-		EndGrapple(true);
+		// Something got in the way, or the foe moved: no leaping cut from out here.
+		EndGrapple(GrappleMode == EGrappleMode::ToPoint || Remaining < AbilityFoeReach);
 	}
+}
+
+void ASoulsKnight::MissGrapple()
+{
+	// Only before the hook bites, so nothing's movement has been touched.
+	const bool bThrown = GrappleBeat == EGrappleBeat::Cast;
+	GrappleMode = EGrappleMode::None;
+	GrappleTarget = nullptr;
+	SetGrappleBeat(EGrappleBeat::Miss);
+	if (!bThrown)
+	{
+		GrappleLine->SetVisibility(false); // it never left the hand
+	}
+	// Haul the empty line back, off balance, and gather yourself: the shield-break clip, whole.
+	const float Recovery = FMath::Max(GrappleMissTime, 0.05f);
+	PlayGrapplePose(GuardBreakMontage, 0.1f, GuardBreakMontage ? GuardBreakMontage->GetPlayLength() / Recovery : 1.f, 0.f);
+	ActionElapsed = 0.f;
+	ActionDuration = Recovery;
+	GetWorldTimerManager().SetTimer(ActionTimer, this, &ASoulsKnight::EndAction, Recovery, false);
+	PlaySound(RollSound, 0.3f);
+}
+
+void ASoulsKnight::StartGrappleLanding(float FallSpeed)
+{
+	if (FallSpeed < GrappleSoftLandSpeed || !CrouchIdleMontage)
+	{
+		return; // light on its feet: the anim blueprint's own landing is enough
+	}
+	// The further the fall, the quicker and deeper the knees give and the longer they stay bent.
+	const FVector2D Falls(GrappleSoftLandSpeed, FMath::Max(GrappleHardLandSpeed, GrappleSoftLandSpeed + 1.f));
+	GrappleBeatLength = FMath::GetMappedRangeValueClamped(Falls, FVector2D(GrappleSoftLandTime, GrappleHardLandTime), FallSpeed);
+	SetGrappleBeat(EGrappleBeat::Land);
+	PlayGrapplePose(CrouchIdleMontage, FMath::GetMappedRangeValueClamped(Falls, FVector2D(0.18f, 0.07f), FallSpeed), 1.f, 0.f);
+}
+
+void ASoulsKnight::TickGrappleLanding()
+{
+	if (GrappleBeat != EGrappleBeat::Land)
+	{
+		return;
+	}
+	// The knight is free the whole time: anything it does ends this, and so does the stick after a moment.
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	const bool bActs = IsBusy() || bBlocking || Stance != EKnightStance::Standing || IsSwimming() || Movement->IsFalling()
+		|| (ShadowMelt && ShadowMelt->IsMerged());
+	const bool bWalksOff = !Movement->GetCurrentAcceleration().IsNearlyZero() && GrappleBeatTime >= GrappleLandMoveTime;
+	if (bActs || bWalksOff || GrappleBeatTime >= GrappleBeatLength)
+	{
+		ClearGrappleBeat(bActs ? 0.1f : 0.22f);
+	}
+}
+
+void ASoulsKnight::TickGrappleLean(float DeltaSeconds)
+{
+	if (WallRun && WallRun->IsWallRunning())
+	{
+		GrappleLean = 0.f; // the wall run tips the body itself
+		return;
+	}
+	float Want = 0.f;
+	if (GrappleBeat == EGrappleBeat::Haul && GrappleMode != EGrappleMode::ReelFoe)
+	{
+		// Hung back under a line that goes up, head down along one that goes down; harder the faster it pulls.
+		const FVector Along = (GrappleHook - GetActorLocation()).GetSafeNormal();
+		const float Climb = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(static_cast<float>(Along.Z), -1.f, 1.f)));
+		Want = FMath::Clamp(Climb * 0.6f, -GrappleHaulLean, GrappleHaulLean) * FMath::Clamp(GrappleSpeed / FMath::Max(GrappleHaulSpeed, 1.f), 0.f, 1.f);
+	}
+	if (Want == 0.f && GrappleLean == 0.f)
+	{
+		return;
+	}
+	GrappleLean = FMath::FInterpTo(GrappleLean, Want, DeltaSeconds, 10.f);
+	if (Want == 0.f && FMath::Abs(GrappleLean) < 0.2f)
+	{
+		GrappleLean = 0.f;
+	}
+	const FQuat Tilt = FRotator(GrappleLean, 0.f, 0.f).Quaternion(); // about the capsule's centre
+	GetMesh()->SetRelativeLocationAndRotation(Tilt.RotateVector(GrappleMeshLocation), Tilt * GrappleMeshRotation);
+}
+
+void ASoulsKnight::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// Gone in mid-pull (fell off the world, the level closing): don't leave a hooked foe weightless.
+	ASoulsKnight* Foe = Cast<ASoulsKnight>(GrappleTarget.Get());
+	if (GrappleMode == EGrappleMode::ReelFoe && GrappleBeat == EGrappleBeat::Haul && Foe)
+	{
+		Foe->GetCharacterMovement()->GravityScale = 1.f;
+	}
+	GrappleMode = EGrappleMode::None;
+	GrappleTarget = nullptr;
+	Super::EndPlay(EndPlayReason);
 }
 
 void ASoulsKnight::EndGrapple(bool bArrived)
 {
 	const EGrappleMode Mode = GrappleMode;
+	const bool bHauling = GrappleBeat == EGrappleBeat::Haul;
+	const bool bHooked = bHauling || GrappleBeat == EGrappleBeat::Reel;
 	ASoulsKnight* Foe = Cast<ASoulsKnight>(GrappleTarget.Get());
 	GrappleMode = EGrappleMode::None;
-	bGrappleFlying = false;
 	GrappleTarget = nullptr;
-	GrappleLine->SetVisibility(false);
-	GetWorldTimerManager().ClearTimer(GrappleTimer);
+	SetGrappleBeat(EGrappleBeat::None);
+	StopGrapplePose(0.2f);
 
-	ACharacter* Mover = (Mode == EGrappleMode::ReelFoe && Foe) ? static_cast<ACharacter*>(Foe) : static_cast<ACharacter*>(this);
-	UCharacterMovementComponent* Movement = Mover->GetCharacterMovement();
-	Movement->GravityScale = 1.f;
-	if (Movement->MovementMode == MOVE_Falling)
+	if (bHauling)
 	{
-		Movement->Velocity = Movement->Velocity.GetClampedToMaxSize(250.f);
+		ACharacter* Mover = (Mode == EGrappleMode::ReelFoe && Foe) ? static_cast<ACharacter*>(Foe) : static_cast<ACharacter*>(this);
+		UCharacterMovementComponent* Movement = Mover->GetCharacterMovement();
+		Movement->GravityScale = 1.f;
+		if (Movement->MovementMode == MOVE_Falling)
+		{
+			Movement->Velocity = Movement->Velocity.GetClampedToMaxSize(250.f);
+		}
+		GetCharacterMovement()->GravityScale = 1.f;
+		// However the flight ended, it comes down from here.
+		bGrappleLandPending = Mode != EGrappleMode::ReelFoe;
 	}
-	GetCharacterMovement()->GravityScale = 1.f;
 
 	if (Mode == EGrappleMode::ToFoe && bArrived && Foe && !Foe->IsDead())
 	{
@@ -287,7 +569,7 @@ void ASoulsKnight::EndGrapple(bool bArrived)
 		}, 0.22f, false);
 		return;
 	}
-	if (Mode == EGrappleMode::ReelFoe && Foe && !Foe->IsDead())
+	if (Mode == EGrappleMode::ReelFoe && bHooked && Foe && !Foe->IsDead())
 	{
 		// Dragged to your feet, dazed: a free opening, and a critical if it never saw you coming.
 		Foe->Shock(bArrived ? 1.4f : 0.8f);
@@ -429,17 +711,14 @@ void ASoulsKnight::TickGlide(float DeltaSeconds)
 
 void ASoulsKnight::UpdateGrappleLine()
 {
-	if (GrappleMode == EGrappleMode::None)
+	if (!GrappleLine->IsVisible())
 	{
 		return;
 	}
 	const FVector Hand = GetMesh()->GetSocketLocation(AbilityOffHand);
-	FVector Hook = GrappleHook;
-	if (!bGrappleFlying)
-	{
-		const float Alpha = FMath::Clamp(GetWorldTimerManager().GetTimerElapsed(GrappleTimer) / AbilityHookThrowTime, 0.f, 1.f);
-		Hook = FMath::Lerp(Hand, GrappleHook, Alpha);
-	}
+	// In the air (out, or coming back empty) the hook is wherever it has got to; once it bites, it's on the target.
+	const bool bBitten = GrappleBeat == EGrappleBeat::Reel || GrappleBeat == EGrappleBeat::Haul;
+	const FVector Hook = bBitten ? GrappleHook : GrappleTip;
 	const FVector Span = Hook - Hand;
 	const float Length = Span.Size();
 	if (Length < 1.f)

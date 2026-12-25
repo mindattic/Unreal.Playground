@@ -57,6 +57,19 @@ enum class EGrappleMode : uint8
 	ReelFoe,      // drag a smaller foe to your blade
 };
 
+// Where in its grapple the knight is (UNR-T45). Each beat ends on what happens to the hook, the line or the
+// body, not on a clock of its own.
+enum class EGrappleBeat : uint8
+{
+	None,
+	Throw,        // the arm whips round, the hook still in the hand
+	Cast,         // the hook in the air
+	Reel,         // it bit: the line goes taut
+	Haul,         // the line pulls the knight, or the foe, in
+	Miss,         // it caught nothing: yank it back and recover
+	Land,         // down off the haul, knees bent by the fall
+};
+
 // A sword-and-shield knight in the Elden Ring mould, used for the player and (through ASoulsEnemy)
 // for every enemy and the boss, so both sides fight by the same rules:
 // - light combo (3 swings) / heavy, both on a shared stamina bar
@@ -293,6 +306,57 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
 	float GrappleCost = 12.f;
 
+	// Throw: how fast the arm whips round, and how far through the clip the hook leaves the hand.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleThrowRate = 2.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleReleaseFraction = 0.62f;
+
+	// The hook's flight, cm/s.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHookSpeed = 11000.f;
+
+	// A target further off than its range times this has moved out of reach: the hook misses, or the line parts.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleReachSlack = 1.25f;
+
+	// Reel: from the hook biting to the line going taut and the haul starting, seconds.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleReelTime = 0.1f;
+
+	// Haul: the line's top speed, and how fast it winds up to it.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHaulSpeed = 3600.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHaulAcceleration = 14000.f;
+
+	// The most the body tips toward the line at full haul speed, degrees.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHaulLean = 35.f;
+
+	// Miss: seconds to gather the line back in (the roll cuts it short).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleMissTime = 0.55f;
+
+	// Landing: the fall speeds of the lightest landing that shows and of the deepest one, and how long
+	// the knees stay bent for each. The stick gets it moving again after GrappleLandMoveTime.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleSoftLandSpeed = 400.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHardLandSpeed = 1800.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleSoftLandTime = 0.08f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleHardLandTime = 0.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Grapple")
+	float GrappleLandMoveTime = 0.1f;
+
 	// ---- Pounce (enemies that leap) / brace ----
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Knight|Pounce")
 	float PounceDamage = 38.f;
@@ -472,6 +536,7 @@ protected:
 	virtual void NotifyControllerChanged() override;
 	virtual bool CanJumpInternal_Implementation() const override;
 	virtual void Landed(const FHitResult& Hit) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	// Drives the action/busy state machine and plays its montage (or none); a roster sibling like
 	// ASoulsRanger uses this to register its own non-sword "attacks" the same way.
@@ -572,7 +637,22 @@ private:
 	// Grapple / brace / pounce / swim (SoulsKnightAbilities.cpp)
 	AActor* FindGrappleTarget() const;
 	void StartGrapple(AActor* Target);
-	void LaunchGrapple();
+	void SetGrappleBeat(EGrappleBeat Beat);
+	void ReleaseHook();
+	void TickHook(float DeltaSeconds, ASoulsKnight* Foe);
+	void HookBites(ASoulsKnight* Foe);
+	void StartHaul(ASoulsKnight* Foe);
+	void TickHaul(float DeltaSeconds, ASoulsKnight* Foe);
+	void MissGrapple();
+	void StartGrappleLanding(float FallSpeed);
+	void TickGrappleLanding();
+	void TickGrappleLean(float DeltaSeconds);
+	// Drops a miss's recovery or a landing (anything else taking over the body): its pose and the line go.
+	void ClearGrappleBeat(float BlendOut);
+	// The body's pose for the beat, from the clips the knight already has: played on, or held at a point in the clip.
+	void PlayGrapplePose(UAnimMontage* Montage, float BlendIn, float Rate, float StartFraction);
+	void HoldGrapplePose(float Fraction);
+	void StopGrapplePose(float BlendOut);
 	void TickGrapple(float DeltaSeconds);
 	// The grappling gun (UNR-T70): any ledge in view; zip, launch over the top, then glide on A.
 	bool FindLedge(FVector& OutHook, FVector& OutGround) const;
@@ -691,7 +771,6 @@ private:
 	FTimerHandle HealTimer;
 	FTimerHandle HitstopTimer;
 	FTimerHandle WhooshTimer;
-	FTimerHandle GrappleTimer;
 	FTimerHandle PounceTimer;
 
 	EGrappleMode GrappleMode = EGrappleMode::None;
@@ -701,8 +780,16 @@ private:
 	FVector GrappleEnd = FVector::ZeroVector;
 	FVector GrappleHook = FVector::ZeroVector;
 	float GrappleT = 0.f;
-	float GrappleDuration = 0.f;
-	bool bGrappleFlying = false;
+	EGrappleBeat GrappleBeat = EGrappleBeat::None;
+	float GrappleBeatTime = 0.f;
+	float GrappleBeatLength = 0.f;      // a landing's, from its fall speed
+	float GrappleSpeed = 0.f;           // the line's speed now
+	FVector GrappleTip = FVector::ZeroVector; // where the hook is
+	bool bGrappleLandPending = false;   // in the air off a haul: the next touchdown gets the landing
+	TWeakObjectPtr<UAnimMontage> GrapplePose;
+	float GrappleLean = 0.f;
+	FVector GrappleMeshLocation = FVector::ZeroVector;
+	FQuat GrappleMeshRotation = FQuat::Identity;
 	float GrappleCandidateCheck = 0.f;
 
 	TWeakObjectPtr<ASoulsKnight> PounceTarget;
